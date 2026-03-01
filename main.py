@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-多 Agent 系统 - 主入口 (修复版)
+多 Agent 系统 - 主入口 (优化版)
 
-使用 OpenAI 兼容格式调用阿里云百炼 API
+使用 subprocess + curl 调用阿里云百炼 API (解决 requests 超时问题)
 """
 
-import requests
+import subprocess
 import sys
 import json
 from pathlib import Path
@@ -22,15 +22,10 @@ MODEL = "qwen3.5-plus"
 # ========== Agent ==========
 
 class SimpleAgent:
-    """简化版 Agent"""
+    """简化版 Agent (使用 curl 优化网络调用)"""
     
     def __init__(self, expert_type: str = "researcher"):
         self.expert_type = expert_type
-        self.client = requests.Session()
-        self.client.headers.update({
-            "Authorization": f"Bearer {API_KEY}",
-            "Content-Type": "application/json"
-        })
         
         self.prompts = {
             "planner": "你是一个任务规划专家。请将任务分解为可执行的步骤。输出 JSON 格式。",
@@ -41,7 +36,7 @@ class SimpleAgent:
         }
     
     def execute(self, task: str, timeout: int = 120, max_retries: int = 3) -> str:
-        """执行任务 (带重试)"""
+        """执行任务 (使用 curl + subprocess，带重试)"""
         system_prompt = self.prompts.get(self.expert_type, "你是一个专业助手。")
         
         payload = {
@@ -61,24 +56,42 @@ class SimpleAgent:
                 if attempt > 0:
                     print(f"   重试 {attempt}/{max_retries}...")
                 
-                response = self.client.post(
-                    f"{BASE_URL}/chat/completions",
-                    json=payload,
-                    timeout=timeout
+                # 使用 curl 调用 API (解决 requests 超时问题)
+                curl_cmd = (
+                    f'curl -s -X POST "{BASE_URL}/chat/completions" '
+                    f'-H "Authorization: Bearer {API_KEY}" '
+                    f'-H "Content-Type: application/json" '
+                    f'-d \'{json.dumps(payload)}\' '
+                    f'--max-time {timeout}'
                 )
                 
-                if response.status_code == 200:
-                    data = response.json()
-                    return data["choices"][0]["message"]["content"]
-                else:
-                    raise RuntimeError(f"API 错误 {response.status_code}")
+                result = subprocess.run(
+                    curl_cmd,
+                    shell=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout + 5  # 额外 5 秒缓冲
+                )
                 
-            except requests.Timeout:
+                if result.returncode != 0:
+                    raise RuntimeError(f"curl 错误：{result.stderr}")
+                
+                # 解析响应
+                response_data = json.loads(result.stdout)
+                
+                if "choices" in response_data and len(response_data["choices"]) > 0:
+                    return response_data["choices"][0]["message"]["content"]
+                elif "error" in response_data:
+                    raise RuntimeError(f"API 错误：{response_data['error']}")
+                else:
+                    raise RuntimeError(f"未知响应：{result.stdout[:200]}")
+                
+            except subprocess.TimeoutExpired:
                 last_error = "超时"
                 continue
-            except requests.ConnectionError:
-                last_error = "网络错误"
-                continue
+            except json.JSONDecodeError as e:
+                last_error = f"JSON 解析错误：{e}"
+                break
             except Exception as e:
                 last_error = str(e)
                 break
@@ -86,7 +99,8 @@ class SimpleAgent:
         raise RuntimeError(f"API 调用失败 ({max_retries}次尝试): {last_error}")
     
     def close(self):
-        self.client.close()
+        """清理资源 (curl 无需清理)"""
+        pass
 
 
 # ========== Orchestrator ==========
@@ -144,35 +158,38 @@ class SimpleOrchestrator:
 # ========== CLI ==========
 
 def check_api() -> bool:
-    """快速检查 API"""
+    """快速检查 API (使用 curl)"""
     print("\n🔍 检查 API 连接...")
     try:
-        client = requests.Session()
-        client.headers.update({
-            "Authorization": f"Bearer {API_KEY}",
-            "Content-Type": "application/json"
-        })
-        
-        response = client.post(
-            f"{BASE_URL}/chat/completions",
-            json={
-                "model": MODEL,
-                "messages": [{"role": "user", "content": "hi"}],
-                "max_tokens": 5
-            },
-            timeout=30
+        curl_cmd = (
+            f'curl -s -X POST "{BASE_URL}/chat/completions" '
+            f'-H "Authorization: Bearer {API_KEY}" '
+            f'-H "Content-Type: application/json" '
+            f'-d \'{{"model":"{MODEL}","messages":[{{"role":"user","content":"hi"}}],"max_tokens":5}}\' '
+            f'--max-time 30'
         )
         
-        print(f"   状态码：{response.status_code}")
+        result = subprocess.run(curl_cmd, shell=True, capture_output=True, text=True, timeout=35)
         
-        if response.status_code == 200:
+        if result.returncode != 0:
+            print(f"   ❌ curl 错误：{result.stderr}")
+            return False
+        
+        response_data = json.loads(result.stdout)
+        
+        if "choices" in response_data:
             print("   ✅ API 正常")
             return True
+        elif "error" in response_data:
+            print(f"   ❌ API 错误：{response_data['error']}")
+            return False
         else:
-            print(f"   ❌ API 错误：{response.status_code}")
-            print(f"   响应：{response.text[:200]}")
+            print(f"   ❌ 未知响应：{result.stdout[:200]}")
             return False
             
+    except subprocess.TimeoutExpired:
+        print(f"   ❌ 超时")
+        return False
     except Exception as e:
         print(f"   ❌ 错误：{e}")
         return False
