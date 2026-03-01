@@ -1,3 +1,103 @@
+# 开发进度报告 #16
+
+**时间**: 2026-03-02 05:00  
+**阶段**: MVP 开发 - 端到端测试发现问题 🔴
+
+---
+
+## ✅ 本小时完成 (04:00-05:00)
+
+### 🔍 端到端测试验证
+
+**执行**: 测试优化后的 main.py 功能
+
+**发现**:
+- ✅ curl 直接调用 API 正常 (~4.4 秒)
+- ✅ git 提交已确认 (commit: 0b0842e, aeb03eb)
+- ✅ main.py 已改用 subprocess + curl
+- ❌ **Python subprocess 调用 curl 到 API 时 hangs** 🔴
+- ❌ main.py submit 命令无法完成
+
+**测试结果**:
+| 测试项 | 状态 | 响应时间 | 说明 |
+|--------|------|----------|------|
+| curl 直接测试 | ✅ 成功 | ~4.4 秒 | API 连通性确认 |
+| Python subprocess (简单命令) | ✅ 成功 | <1 秒 | 基础功能正常 |
+| Python subprocess (curl API) | ❌ 超时 | >25 秒 | ** hangs ** |
+| main.py submit | ❌ 未执行 | - | 因上述问题无法完成 |
+
+**分析**:
+- 本小时**发现新问题**: Python subprocess 调用 curl 到特定 API 端点时 hangs
+- 直接 shell curl 正常，但通过 Python subprocess 不正常
+- 可能原因：SSL 握手、DNS 解析、或 Python subprocess 与 curl 的交互问题
+- MVP 进度**无法推进至 100%**，需解决此问题
+
+**解决方案尝试**:
+- [x] 验证 curl 直接调用 (正常)
+- [x] 验证 Python subprocess 基础功能 (正常)
+- [x] 尝试使用列表格式而非 shell=True (仍 hangs)
+- [ ] 尝试使用 httpx 同步模式 (备选方案)
+- [ ] 尝试调整 subprocess 配置 (stdin/stdout 处理)
+
+---
+
+## 📊 当前进度
+
+| 模块 | 状态 | 完成度 |
+|------|------|--------|
+| Agent 运行时 | ✅ DirectLLM | 100% |
+| 任务编排器 | ✅ 统一版本 | 100% |
+| CLI 接口 | ⚠️ 有问题 | 90% |
+| 记忆系统 | ✅ | 100% |
+| 自纠错 Loop | ✅ | 100% |
+| 日志系统 | ⚠️ 需完善 | 80% |
+| **网络调用优化** | ⚠️ **部分完成** | **70%** |
+
+**总体进度**: 95% (**本小时下降 3%** - 因发现新问题)
+
+---
+
+## 📋 下小时计划 (05:00-06:00)
+
+| 优先级 | 任务 | 预计时间 | 状态 |
+|--------|------|----------|------|
+| P0 | 调查 Python subprocess hangs 原因 | 30 分钟 | 🔴 **紧急** |
+| P0 | 实施替代方案 (httpx 同步/其他) | 30 分钟 | 依赖调查结果 |
+| P1 | 更新问题清单 (新增 #22) | 15 分钟 | 待开始 |
+| P2 | 准备 MVP 交付文档 | 30 分钟 | 待开始 |
+
+**关键路径**: 解决 subprocess 问题 → 端到端测试 → MVP 交付
+
+---
+
+## ⚠️ 新增风险/问题
+
+### #22 Python subprocess 调用 API hangs 🔴
+
+**问题**: Python subprocess 调用 curl 到阿里云百炼 API 时 hangs
+
+**影响**:
+- main.py 无法正常工作
+- 端到端测试无法完成
+- MVP 交付延迟
+
+**可能原因**:
+- SSL/TLS 握手问题
+- DNS 解析在 subprocess 环境中异常
+- curl 与 Python subprocess 的 stdin/stdout 交互问题
+- 网络代理或防火墙配置问题
+
+**解决方案**:
+- 尝试 httpx 同步模式 (之前未测试)
+- 尝试使用 requests 库同步模式
+- 调整 subprocess 配置 (stdin=subprocess.DEVNULL 等)
+- 使用纯 shell 脚本作为中间层
+
+**优先级**: P0  
+**状态**: 🔍 调查中
+
+---
+
 # 开发进度报告 #15
 
 **时间**: 2026-03-02 04:00  
