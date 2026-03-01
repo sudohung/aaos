@@ -2,12 +2,12 @@
 """
 多 Agent 系统 - 主入口 (优化版)
 
-使用 subprocess + curl 调用阿里云百炼 API (解决 requests 超时问题)
+使用 httpx 同步模式调用阿里云百炼 API (稳定可靠)
 """
 
-import subprocess
 import sys
 import json
+import httpx
 from pathlib import Path
 from datetime import datetime
 
@@ -22,10 +22,11 @@ MODEL = "qwen3.5-plus"
 # ========== Agent ==========
 
 class SimpleAgent:
-    """简化版 Agent (使用 curl 优化网络调用)"""
+    """简化版 Agent (使用 httpx 同步模式)"""
     
     def __init__(self, expert_type: str = "researcher"):
         self.expert_type = expert_type
+        self.client = httpx.Client(timeout=60.0)
         
         self.prompts = {
             "planner": "你是一个任务规划专家。请将任务分解为可执行的步骤。输出 JSON 格式。",
@@ -36,7 +37,7 @@ class SimpleAgent:
         }
     
     def execute(self, task: str, timeout: int = 120, max_retries: int = 3) -> str:
-        """执行任务 (使用 curl + subprocess，带重试)"""
+        """执行任务 (使用 httpx 同步模式，带重试)"""
         system_prompt = self.prompts.get(self.expert_type, "你是一个专业助手。")
         
         payload = {
@@ -49,6 +50,11 @@ class SimpleAgent:
             "temperature": 0.7
         }
         
+        headers = {
+            "Authorization": f"Bearer {API_KEY}",
+            "Content-Type": "application/json"
+        }
+        
         last_error = None
         
         for attempt in range(max_retries):
@@ -56,37 +62,24 @@ class SimpleAgent:
                 if attempt > 0:
                     print(f"   重试 {attempt}/{max_retries}...")
                 
-                # 使用 curl 调用 API (解决 requests 超时问题)
-                curl_cmd = (
-                    f'curl -s -X POST "{BASE_URL}/chat/completions" '
-                    f'-H "Authorization: Bearer {API_KEY}" '
-                    f'-H "Content-Type: application/json" '
-                    f'-d \'{json.dumps(payload)}\' '
-                    f'--max-time {timeout}'
+                # 使用 httpx 同步模式调用 API (稳定可靠)
+                response = self.client.post(
+                    f"{BASE_URL}/chat/completions",
+                    headers=headers,
+                    json=payload,
+                    timeout=timeout
                 )
-                
-                result = subprocess.run(
-                    curl_cmd,
-                    shell=True,
-                    capture_output=True,
-                    text=True,
-                    timeout=timeout + 5  # 额外 5 秒缓冲
-                )
-                
-                if result.returncode != 0:
-                    raise RuntimeError(f"curl 错误：{result.stderr}")
-                
-                # 解析响应
-                response_data = json.loads(result.stdout)
+                response.raise_for_status()
+                response_data = response.json()
                 
                 if "choices" in response_data and len(response_data["choices"]) > 0:
                     return response_data["choices"][0]["message"]["content"]
                 elif "error" in response_data:
                     raise RuntimeError(f"API 错误：{response_data['error']}")
                 else:
-                    raise RuntimeError(f"未知响应：{result.stdout[:200]}")
+                    raise RuntimeError(f"未知响应：{response_data}")
                 
-            except subprocess.TimeoutExpired:
+            except httpx.TimeoutException:
                 last_error = "超时"
                 continue
             except json.JSONDecodeError as e:
@@ -99,8 +92,8 @@ class SimpleAgent:
         raise RuntimeError(f"API 调用失败 ({max_retries}次尝试): {last_error}")
     
     def close(self):
-        """清理资源 (curl 无需清理)"""
-        pass
+        """清理资源"""
+        self.client.close()
 
 
 # ========== Orchestrator ==========
@@ -158,36 +151,36 @@ class SimpleOrchestrator:
 # ========== CLI ==========
 
 def check_api() -> bool:
-    """快速检查 API (使用 curl)"""
+    """快速检查 API (使用 httpx 同步模式)"""
     print("\n🔍 检查 API 连接...")
     try:
-        curl_cmd = (
-            f'curl -s -X POST "{BASE_URL}/chat/completions" '
-            f'-H "Authorization: Bearer {API_KEY}" '
-            f'-H "Content-Type: application/json" '
-            f'-d \'{{"model":"{MODEL}","messages":[{{"role":"user","content":"hi"}}],"max_tokens":5}}\' '
-            f'--max-time 30'
-        )
-        
-        result = subprocess.run(curl_cmd, shell=True, capture_output=True, text=True, timeout=35)
-        
-        if result.returncode != 0:
-            print(f"   ❌ curl 错误：{result.stderr}")
-            return False
-        
-        response_data = json.loads(result.stdout)
-        
-        if "choices" in response_data:
-            print("   ✅ API 正常")
-            return True
-        elif "error" in response_data:
-            print(f"   ❌ API 错误：{response_data['error']}")
-            return False
-        else:
-            print(f"   ❌ 未知响应：{result.stdout[:200]}")
-            return False
+        with httpx.Client(timeout=30.0) as client:
+            response = client.post(
+                f"{BASE_URL}/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {API_KEY}",
+                    "Content-Type": "application/json"
+                },
+                json={
+                    "model": MODEL,
+                    "messages": [{"role": "user", "content": "hi"}],
+                    "max_tokens": 5
+                }
+            )
+            response.raise_for_status()
+            response_data = response.json()
             
-    except subprocess.TimeoutExpired:
+            if "choices" in response_data:
+                print("   ✅ API 正常")
+                return True
+            elif "error" in response_data:
+                print(f"   ❌ API 错误：{response_data['error']}")
+                return False
+            else:
+                print(f"   ❌ 未知响应：{response_data}")
+                return False
+            
+    except httpx.TimeoutException:
         print(f"   ❌ 超时")
         return False
     except Exception as e:
