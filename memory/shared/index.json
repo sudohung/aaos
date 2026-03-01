@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "les_test_001_11",
+      "type": "lesson",
+      "created_at": 1772349954.997887,
+      "tags": [
+        "test",
+        "setup"
+      ]
+    }
+  ],
+  "tags": {
+    "test": [
+      "les_test_001_11"
+    ],
+    "setup": [
+      "les_test_001_11"
+    ]
+  }
+}

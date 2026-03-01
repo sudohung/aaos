@@ -1,0 +1,21 @@
+{
+  "task_id": "test_001",
+  "description": "测试记忆系统",
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "result": "测试结果成功",
+      "timestamp": 1772349955.000056
+    }
+  ],
+  "results": [
+    "测试结果成功"
+  ],
+  "decisions": [],
+  "lessons": [
+    "测试任务应该先验证环境"
+  ],
+  "created_at": 1772349954.998677,
+  "updated_at": 1772349955.001823
+}

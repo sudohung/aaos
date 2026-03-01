@@ -1,0 +1,261 @@
+# 步骤 2
+
+**任务**: 编写自动化测试脚本或配置测试环境
+
+**状态**: completed
+
+**结果**:
+
+# 自动化测试环境配置与脚本实现
+
+基于当前任务目标，作为编程专家，我为您设计了一套基于 **Python + pytest + Docker** 的自动化测试解决方案。该方案遵循最佳实践，包含环境配置、测试脚本示例及使用说明，确保代码清晰、可维护且易于集成。
+
+## 1. 项目目录结构
+
+```text
+project_root/
+├── .github/
+│   └── workflows/
+│       └── ci.yml            # CI/CD 配置
+├── src/
+│   └── calculator.py         # 被测示例代码
+├── tests/
+│   ├── __init__.py
+│   └── test_calculator.py    # 自动化测试脚本
+├── Dockerfile                # 测试环境容器化配置
+├── requirements.txt          # 依赖管理
+├── pytest.ini                # pytest 配置文件
+└── README.md                 # 使用说明文档
+```
+
+## 2. 环境配置文件
+
+### requirements.txt
+定义项目运行及测试所需的依赖包，锁定版本以确保环境一致性。
+
+```text
+# 核心依赖
+pytest==7.4.0
+pytest-cov==4.1.0
+pytest-html==3.2.0
+
+# 代码质量工具
+flake8==6.1.0
+black==23.7.0
+```
+
+### pytest.ini
+配置 pytest 的行为，包括测试路径、覆盖率报告及参数化设置。
+
+```ini
+[pytest]
+# 指定测试文件搜索路径
+testpaths = tests
+# 指定测试文件匹配模式
+python_files = test_*.py
+# 启用覆盖率插件
+addopts = --cov=src --cov-report=html --cov-report=term
+# 忽略警告
+filterwarnings = ignore::DeprecationWarning
+```
+
+### Dockerfile
+构建标准化的测试运行环境，消除本地环境差异。
+
+```dockerfile
+# 使用轻量级 Python 镜像
+FROM python:3.9-slim
+
+# 设置工作目录
+WORKDIR /app
+
+# 复制依赖文件并安装
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# 复制源代码和测试代码
+COPY src/ ./src/
+COPY tests/ ./tests/
+COPY pytest.ini .
+
+# 默认命令：运行测试
+CMD ["pytest"]
+```
+
+## 3. 自动化测试脚本
+
+### src/calculator.py
+被测模块示例（简单计算器），包含基础逻辑以便进行测试。
+
+```python
+# 功能说明：提供基础的数学运算功能
+def add(a: float, b: float) -> float:
+    """
+    计算两个数的和
+
+    Args:
+        a (float): 第一个加数
+        b (float): 第二个加数
+
+    Returns:
+        float: 计算结果
+    """
+    # 实现加法逻辑
+    return a + b
+
+
+def divide(a: float, b: float) -> float:
+    """
+    计算两个数的商
+
+    Args:
+        a (float): 被除数
+        b (float): 除数
+
+    Returns:
+        float: 计算结果
+
+    Raises:
+        ValueError: 当除数为 0 时抛出
+    """
+    # 检查除数是否为零
+    if b == 0:
+        raise ValueError("除数不能为零")
+    # 实现除法逻辑
+    return a / b
+```
+
+### tests/test_calculator.py
+遵循 pytest 规范的测试脚本，包含正常路径和异常路径测试。
+
+```python
+# 功能说明：针对 calculator 模块的自动化测试用例
+import pytest
+from src.calculator import add, divide
+
+
+class TestCalculator:
+    """测试计算器功能的测试类"""
+
+    def test_add_positive_numbers(self):
+        """测试两个正数相加"""
+        # 准备数据
+        a, b = 5, 3
+        expected = 8
+        # 执行操作
+        result = add(a, b)
+        # 断言结果
+        assert result == expected
+
+    def test_add_negative_numbers(self):
+        """测试包含负数的加法"""
+        # 准备数据
+        a, b = -5, -3
+        expected = -8
+        # 执行操作
+        result = add(a, b)
+        # 断言结果
+        assert result == expected
+
+    def test_divide_normal(self):
+        """测试正常除法运算"""
+        # 准备数据
+        a, b = 10, 2
+        expected = 5.0
+        # 执行操作
+        result = divide(a, b)
+        # 断言结果
+        assert result == expected
+
+    def test_divide_by_zero(self):
+        """测试除数为零的异常处理"""
+        # 准备数据
+        a, b = 10, 0
+        # 执行操作并断言异常
+        # 使用 pytest.raises 捕获预期异常
+        with pytest.raises(ValueError) as exc_info:
+            divide(a, b)
+        
+        # 验证异常消息内容
+        assert "除数不能为零" in str(exc_info.value)
+```
+
+## 4. CI/CD 配置 (GitHub Actions)
+
+### .github/workflows/ci.yml
+实现代码提交后的自动化测试流水线。
+
+```yaml
+name: Python Automated Test
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.9'
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+    
+    - name: Run tests with pytest
+      run: |
+        pytest
+```
+
+## 5. 使用说明 (README.md)
+
+### 快速开始
+
+1.  **克隆项目**
+    ```bash
+    git clone <repository_url>
+    cd project_root
+    ```
+
+2.  **本地环境运行**
+    创建虚拟环境并安装依赖：
+    ```bash
+    python -m venv venv
+    source venv/bin/activate  # Windows 使用: venv\Scripts\activate
+    pip install -r requirements.txt
+    ```
+    执行测试：
+    ```bash
+    pytest
+    ```
+
+3.  **Docker 环境运行**
+    构建镜像并运行容器：
+    ```bash
+    docker build -t test-env .
+    docker run --rm test-env
+    ```
+
+4.  **查看覆盖率报告**
+    测试完成后，可在 `htmlcov/` 目录下打开 `index.html` 查看详细的代码覆盖率报告。
+
+### 最佳实践建议
+
+-   **命名规范**：测试文件以 `test_` 开头，测试函数以 `test_` 开头。
+-   **独立性**：每个测试用例应独立运行，不依赖其他用例的状态。
+-   **断言明确**：使用具体的断言消息，便于失败时定位问题。
+-   **持续集成**：建议将测试脚本集成到 CI/CD 流水线中，确保每次提交均通过测试。
+
+---
+
+**交付总结**：
+本方案提供了完整的自动化测试基础设施，包含容器化环境、标准化测试脚本及 CI 配置。代码遵循 PEP 8 规范，包含详细文档字符串及注释，满足可维护性与高质量交付要求。

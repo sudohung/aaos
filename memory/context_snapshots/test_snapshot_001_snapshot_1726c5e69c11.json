@@ -1,0 +1,22 @@
+{
+  "id": "snapshot_1726c5e69c11",
+  "task_id": "test_snapshot_001",
+  "step_index": 3,
+  "context_summary": "",
+  "key_facts": [],
+  "previous_results": [
+    "步骤 1: 收集贵州茅台 2025 年财报数据",
+    "步骤 2: 计算关键财务比率",
+    "步骤 3: 与同行业对比分析"
+  ],
+  "shared_state": {},
+  "critical_info": {
+    "user_name": "张三",
+    "task_goal": "分析财报"
+  },
+  "important_info": {
+    "industry": "白酒行业"
+  },
+  "timestamp": 1772368041.00924,
+  "ttl": 7200
+}

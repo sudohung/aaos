@@ -1,0 +1,88 @@
+{
+  "task_id": "task_132419a2486f",
+  "description": "端到端测试任务",
+  "status": "pending",
+  "created_at": 1772364471.639002,
+  "completed_at": null,
+  "result": null,
+  "error": null,
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "分析系统架构与业务需求，筛选合适的端到端测试工具（如 Cypress/Playwright）",
+      "output_name": "测试工具选型报告与需求分析文档",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 2,
+      "expert_type": "coder",
+      "description": "搭建测试环境，初始化项目配置与依赖安装",
+      "output_name": "可运行的测试项目框架",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 3,
+      "expert_type": "writer",
+      "description": "编写端到端测试场景清单与验收标准",
+      "output_name": "测试用例设计文档",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 4,
+      "expert_type": "coder",
+      "description": "根据测试用例编写自动化测试脚本",
+      "output_name": "自动化测试代码文件",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 5,
+      "expert_type": "coder",
+      "description": "执行测试脚本，记录失败案例并调试修复",
+      "output_name": "测试执行日志与错误截图",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 6,
+      "expert_type": "reviewer",
+      "description": "审查测试代码质量与覆盖率，确保关键路径全覆盖",
+      "output_name": "代码审查意见与覆盖率报告",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 7,
+      "expert_type": "writer",
+      "description": "汇总测试结果，编写最终测试总结报告",
+      "output_name": "端到端测试总结报告",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    }
+  ]
+}

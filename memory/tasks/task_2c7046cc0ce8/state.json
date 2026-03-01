@@ -1,0 +1,55 @@
+{
+  "task_id": "task_2c7046cc0ce8",
+  "description": "简单总结当前项目状态",
+  "status": "running",
+  "created_at": 1772364552.636654,
+  "completed_at": null,
+  "result": null,
+  "error": null,
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "收集项目文档、代码提交记录及任务管理工具中的最新进展数据",
+      "output_name": "项目进展数据汇总",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 2,
+      "expert_type": "writer",
+      "description": "根据收集的数据撰写项目状态总结，涵盖完成度、当前问题及后续计划",
+      "output_name": "项目状态总结初稿",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 3,
+      "expert_type": "reviewer",
+      "description": "审核总结内容的准确性与简洁性，确保无遗漏关键信息",
+      "output_name": "审核意见与修改建议",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 4,
+      "expert_type": "writer",
+      "description": "根据审核意见输出最终版项目状态总结",
+      "output_name": "最终项目状态报告",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    }
+  ]
+}

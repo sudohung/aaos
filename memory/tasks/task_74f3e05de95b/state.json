@@ -1,0 +1,22 @@
+{
+  "task_id": "task_74f3e05de95b",
+  "description": "测试任务：简单总结当前时间",
+  "status": "completed",
+  "created_at": 1772349604.863828,
+  "completed_at": 1772349634.344499,
+  "result": "",
+  "error": null,
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "测试任务：简单总结当前时间",
+      "output_name": "result.md",
+      "status": "completed",
+      "result": "",
+      "error": null,
+      "started_at": 1772349628.104956,
+      "completed_at": 1772349634.342626
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "task_id": "task_eecd3f722c34",
+  "description": "用 10 个字回答你好",
+  "status": "running",
+  "created_at": 1772369893.22609,
+  "completed_at": null,
+  "result": null,
+  "error": null,
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "writer",
+      "description": "构思并撰写一条恰好 10 个字的你好回复",
+      "output_name": "10 字回复初稿",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 2,
+      "expert_type": "reviewer",
+      "description": "统计初稿字符数并验证是否严格等于 10 字",
+      "output_name": "字数验证结果",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 3,
+      "expert_type": "writer",
+      "description": "根据验证结果修正并输出最终回复",
+      "output_name": "最终 10 字回复",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    }
+  ]
+}

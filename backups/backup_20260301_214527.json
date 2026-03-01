@@ -1,0 +1,14 @@
+{
+  "name": "backup_20260301_214527",
+  "timestamp": "2026-03-01T21:45:27.610088",
+  "source_dir": "/home/hung/.openclaw/workspace/multi-agent-system",
+  "backed_up_dirs": [
+    "memory/tasks",
+    "memory/agents",
+    "memory/shared",
+    "memory/context_snapshots",
+    "config"
+  ],
+  "backup_file": "/home/hung/.openclaw/workspace/multi-agent-system/backups/backup_20260301_214527.tar.gz",
+  "backup_size": 18008
+}

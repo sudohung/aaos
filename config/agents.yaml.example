@@ -1,0 +1,42 @@
+# Agent 配置
+
+agents:
+  planner:
+    name: "规划专家"
+    backend: "direct"
+    model: "qwen3.5-plus"
+    prompt: "prompts/planner.md"
+    timeout: 300
+  
+  researcher:
+    name: "研究专家"
+    backend: "opencode"
+    model: "CodingPlan/glm-5"
+    prompt: "prompts/researcher.md"
+    timeout: 600
+  
+  coder:
+    name: "编程专家"
+    backend: "claudecode"
+    model: "claude-sonnet-4-5-20250929"
+    prompt: "prompts/coder.md"
+    timeout: 900
+  
+  writer:
+    name: "写作专家"
+    backend: "direct"
+    model: "qwen3.5-plus"
+    prompt: "prompts/writer.md"
+    timeout: 300
+  
+  reviewer:
+    name: "审核专家"
+    backend: "direct"
+    model: "qwen3-max-thinking"
+    prompt: "prompts/reviewer.md"
+    timeout: 300
+
+# 默认配置
+default:
+  backend: "direct"
+  timeout: 300

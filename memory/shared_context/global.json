@@ -1,0 +1,15 @@
+{
+  "global": {
+    "user_preference": "科技行业",
+    "user_preference_updated_by": "task_001",
+    "user_preference_updated_at": 1772368041.015444,
+    "analysis_depth": "深度分析",
+    "analysis_depth_updated_by": "task_001",
+    "analysis_depth_updated_at": 1772368041.01565,
+    "output_format": "markdown",
+    "output_format_updated_by": "task_001",
+    "output_format_updated_at": 1772368041.015947
+  },
+  "users": {},
+  "projects": {}
+}

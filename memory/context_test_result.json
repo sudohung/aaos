@@ -1,0 +1,11 @@
+{
+  "timestamp": "2026-03-01T20:27:21.014254",
+  "success": true,
+  "tests": {
+    "快照功能": "passed",
+    "跨任务共享": "passed",
+    "上下文压缩": "passed",
+    "上下文搜索": "passed",
+    "过期策略": "passed"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "snapshot_f10a4dfb4d95": {
+    "step_index": 3,
+    "timestamp": 1772365578.141773,
+    "ttl": 7200
+  },
+  "snapshot_8d1510b97fe3": {
+    "step_index": 3,
+    "timestamp": 1772365587.296264,
+    "ttl": 7200
+  },
+  "snapshot_d6e98c2c13c8": {
+    "step_index": 3,
+    "timestamp": 1772365587.296264,
+    "ttl": 7200
+  },
+  "snapshot_5bf7eae31453": {
+    "step_index": 3,
+    "timestamp": 1772368041.00924,
+    "ttl": 7200
+  },
+  "snapshot_1726c5e69c11": {
+    "step_index": 3,
+    "timestamp": 1772368041.00924,
+    "ttl": 7200
+  }
+}

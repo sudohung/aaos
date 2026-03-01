@@ -1,0 +1,77 @@
+{
+  "task_id": "task_05587d7af43b",
+  "description": "测试任务",
+  "status": "running",
+  "created_at": 1772364574.885954,
+  "completed_at": null,
+  "result": null,
+  "error": null,
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "分析测试任务的具体需求、范围及验收标准",
+      "output_name": "需求分析文档",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 2,
+      "expert_type": "coder",
+      "description": "编写自动化测试脚本或配置测试环境",
+      "output_name": "测试脚本及环境配置清单",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 3,
+      "expert_type": "coder",
+      "description": "执行测试脚本并收集运行日志与结果",
+      "output_name": "测试执行日志",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 4,
+      "expert_type": "writer",
+      "description": "汇总测试数据，撰写测试总结报告",
+      "output_name": "测试报告初稿",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 5,
+      "expert_type": "reviewer",
+      "description": "审核测试报告的准确性、完整性及结论可靠性",
+      "output_name": "审核意见清单",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 6,
+      "expert_type": "writer",
+      "description": "根据审核意见修改并定稿测试报告",
+      "output_name": "最终测试报告",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "snapshot_ee5353e6b2fd",
+  "task_id": "cleanup_test",
+  "step_index": 0,
+  "context_summary": "",
+  "key_facts": [],
+  "previous_results": [],
+  "shared_state": {},
+  "critical_info": {},
+  "important_info": {},
+  "timestamp": 1772368833.408963,
+  "ttl": 3600
+}
