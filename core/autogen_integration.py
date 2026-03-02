@@ -10,6 +10,10 @@ from typing import Optional, Dict, List, Any, Callable
 from pathlib import Path
 from datetime import datetime
 
+# 前向引用避免循环导入
+if __name__ == "__main__":
+    from .runtime_abstraction import RuntimeInfo
+
 
 # ========== AutoGen 导入 ==========
 
@@ -248,6 +252,68 @@ class AutoGenTaskExecutor:
         """简单对话 (同步)"""
         # AutoGen 0.7+ 的 API 还在变化，这里使用简化处理
         return f"[AutoGen] 任务已接收：{task[:100]}..."
+
+
+# ========== AutoGen 运行时适配 ==========
+
+class AutoGenRuntime:
+    """AutoGen 运行时实现"""
+    
+    @staticmethod
+    def get_info():
+        from .runtime_abstraction import RuntimeInfo
+        return RuntimeInfo(
+            name="autogen",
+            description="AutoGen 多 Agent 协作",
+            version="0.7.5",
+            capabilities={
+                "tool_calling": True,
+                "streaming": False,
+                "multi_modal": False,
+                "multi_agent": True
+            }
+        )
+    
+    def __init__(self):
+        self.executor = None
+        self._initialized = False
+    
+    async def initialize(self, config: Dict[str, Any]) -> None:
+        """初始化运行时"""
+        if not AUTOGEN_AVAILABLE:
+            raise RuntimeError("AutoGen 不可用")
+        
+        self.executor = AutoGenTaskExecutor()
+        self._initialized = True
+        print("✅ AutoGen 运行时已初始化")
+    
+    async def execute(
+        self,
+        task: str,
+        context: Dict[str, Any],
+        config: Dict[str, Any]
+    ) -> str:
+        """执行任务"""
+        if not self._initialized:
+            await self.initialize({})
+        
+        expert_type = config.get("expert_type", "researcher")
+        max_turns = config.get("max_turns", 10)
+        
+        return await self.executor.execute(
+            task=task,
+            expert_type=expert_type,
+            max_turns=max_turns
+        )
+    
+    async def cleanup(self) -> None:
+        """清理资源"""
+        self.executor = None
+        self._initialized = False
+    
+    def supports_tool_calling(self) -> bool:
+        """是否支持工具调用"""
+        return True and AUTOGEN_AVAILABLE
 
 
 # ========== 测试 ==========

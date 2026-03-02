@@ -48,10 +48,87 @@ class ExecutionResult:
     error: Optional[str] = None
     execution_time: float = 0.0
     attempts: int = 1
+    tool_calls: List[Dict] = field(default_factory=list)
 
 
 class DirectLLMRuntime:
-    """Direct LLM API 实现"""
+    """Direct LLM API 实现（支持工具调用）"""
+    
+    # ========== 工具定义 ==========
+    TOOLS = [
+        {
+            "type": "function",
+            "function": {
+                "name": "read_file",
+                "description": "读取文件内容",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "description": "文件路径"}
+                    },
+                    "required": ["path"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "write_file",
+                "description": "写入文件内容",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "description": "文件路径"},
+                        "content": {"type": "string", "description": "文件内容"}
+                    },
+                    "required": ["path", "content"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "list_files",
+                "description": "列出目录中的文件",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "dir_path": {"type": "string", "description": "目录路径"}
+                    },
+                    "required": ["dir_path"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "exec_command",
+                "description": "执行 shell 命令",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "command": {"type": "string", "description": "shell 命令"}
+                    },
+                    "required": ["command"]
+                }
+            }
+        }
+    ]
+    
+    @staticmethod
+    def get_info():
+        """获取运行时信息"""
+        from .runtime_abstraction import RuntimeInfo
+        return RuntimeInfo(
+            name="direct",
+            description="直接调用 LLM API（支持工具调用）",
+            version="1.1.0",
+            capabilities={
+                "tool_calling": True,
+                "streaming": True,
+                "multi_modal": False
+            }
+        )
     
     def __init__(self, workspace_dir: str = None):
         self.workspace_dir = workspace_dir or "/home/hung/.openclaw/workspace"
@@ -99,32 +176,48 @@ class DirectLLMRuntime:
     async def execute(
         self,
         task: str,
-        context: AgentContext,
-        config: AgentConfig
+        context: AgentContext = None,
+        config: Any = None
     ) -> ExecutionResult:
         """使用 Direct LLM API 执行任务"""
         print(f"[DEBUG] execute 开始：task={task[:50]}...")
         
-        # 确保 API 配置已加载
-        if not config.api_key:
-            config.api_key = self.config["llm"]["dashscope"]["api_key"]
-        if not config.base_url:
-            config.base_url = self.config["llm"]["dashscope"]["base_url"]
+        # 确保 API 配置已加载（支持 AgentConfig 或 dict）
+        if config:
+            if hasattr(config, 'api_key'):
+                api_key = getattr(config, 'api_key', self.api_key)
+                base_url = getattr(config, 'base_url', self.base_url)
+            else:
+                api_key = config.get("api_key", self.api_key)
+                base_url = config.get("base_url", self.base_url)
+        else:
+            api_key = self.api_key
+            base_url = self.base_url
         
-        print(f"[DEBUG] API 配置：base_url={config.base_url}")
+        if not api_key:
+            api_key = self.config["llm"]["dashscope"]["api_key"]
+        if not base_url:
+            base_url = self.config["llm"]["dashscope"]["base_url"]
+        
+        print(f"[DEBUG] API 配置：base_url={base_url}")
         
         start_time = datetime.now().timestamp()
         attempt = 0
+        # 支持 AgentConfig 或 dict
+        if config:
+            max_retries = getattr(config, 'max_retries', 3) if hasattr(config, 'max_retries') else config.get("max_retries", 3)
+        else:
+            max_retries = 3
         last_error = None
         
-        while attempt < config.max_retries:
+        while attempt < max_retries:
             try:
-                print(f"[DEBUG] 尝试 {attempt + 1}/{config.max_retries}")
+                print(f"[DEBUG] 尝试 {attempt + 1}/{max_retries}")
                 print(f"[DEBUG] 构建 prompt...")
-                prompt = await self._build_prompt(task, context, config)
+                prompt = await self._build_prompt(task, context, base_url, api_key)
                 print(f"[DEBUG] prompt 长度：{len(prompt)}")
                 print(f"[DEBUG] 调用 LLM...")
-                result = await self._call_llm(prompt, config)
+                result = await self._call_llm(prompt, base_url, api_key)
                 print(f"[DEBUG] LLM 返回长度：{len(result)}")
                 
                 execution_time = datetime.now().timestamp() - start_time
@@ -139,9 +232,9 @@ class DirectLLMRuntime:
             except Exception as e:
                 last_error = str(e)
                 attempt += 1
-                print(f"⚠️ 尝试 {attempt}/{config.max_retries}: {last_error}")
+                print(f"⚠️ 尝试 {attempt}/{max_retries}: {last_error}")
                 
-                if attempt < config.max_retries:
+                if attempt < max_retries:
                     await asyncio.sleep(2 ** attempt)
         
         execution_time = datetime.now().timestamp() - start_time
@@ -158,17 +251,12 @@ class DirectLLMRuntime:
         self,
         task: str,
         context: AgentContext,
-        config: AgentConfig
+        base_url: str = None,
+        api_key: str = None
     ) -> str:
         """构建完整的 Prompt"""
-        prompt_file = Path(config.prompt_file)
-        if not prompt_file.exists():
-            prompt_file = Path(self.workspace_dir) / "multi-agent-system" / config.prompt_file
-        
-        if prompt_file.exists():
-            system_prompt = prompt_file.read_text(encoding='utf-8')
-        else:
-            system_prompt = f"你是一个{config.name}，请专业地完成以下任务。"
+        # 使用默认 prompt
+        system_prompt = f"你是一个专业助手，请专业地完成以下任务。"
         
         context_info = ""
         if context.previous_results:
@@ -186,21 +274,23 @@ class DirectLLMRuntime:
         
         return full_prompt
     
-    async def _call_llm(self, prompt: str, config: AgentConfig) -> str:
+    async def _call_llm(self, prompt: str, base_url: str = None, api_key: str = None) -> str:
         """调用 LLM API (异步版本)"""
-        # 使用 config 中的值，如果为空则使用实例变量
-        api_key = config.api_key or self.api_key
-        base_url = config.base_url or self.base_url
+        # 使用传入的值，如果为空则使用实例变量
+        api_key = api_key or self.api_key
+        base_url = base_url or self.base_url
         
         messages = [
             {"role": "user", "content": prompt}
         ]
         
         payload = {
-            "model": config.model,
+            "model": "qwen3.5-plus",
             "messages": messages,
             "max_tokens": 8192,
-            "temperature": 0.7
+            "temperature": 0.7,
+            "tools": self.TOOLS,
+            "tool_choice": "auto"
         }
         
         headers = {
@@ -222,14 +312,101 @@ class DirectLLMRuntime:
             raise RuntimeError(f"API 请求失败：{response.status_code} - {response.text[:500]}")
         
         data = response.json()
-        output = data["choices"][0]["message"]["content"]
+        message = data["choices"][0]["message"]
         
-        print(f"✅ LLM 调用成功，输出长度：{len(output)}")
-        return output
+        # 检查是否有工具调用
+        if "tool_calls" in message and message["tool_calls"]:
+            tool_calls = message["tool_calls"]
+            tool_results = []
+            
+            for tool_call in tool_calls:
+                func = tool_call["function"]
+                name = func["name"]
+                args = json.loads(func["arguments"])
+                
+                print(f"🔧 调用工具：{name}({args})")
+                result = self.execute_tool(name, args)
+                tool_results.append({
+                    "tool_call_id": tool_call["id"],
+                    "name": name,
+                    "result": result
+                })
+                print(f"✅ 工具返回：{result[:100]}...")
+            
+            # 如果有工具调用，进行第二轮对话获取最终结果
+            messages.append(message)
+            for tr in tool_results:
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": tr["tool_call_id"],
+                    "content": tr["result"]
+                })
+            
+            # 第二轮调用
+            payload["messages"] = messages
+            async with httpx.AsyncClient(timeout=120.0, http2=False) as client:
+                response = await client.post(url, headers=headers, json=payload)
+            
+            data = response.json()
+            output = data["choices"][0]["message"]["content"]
+            print(f"✅ 工具调用完成，最终输出长度：{len(output)}")
+            return output
+        else:
+            output = message["content"]
+            print(f"✅ LLM 调用成功，输出长度：{len(output)}")
+            return output
     
     async def cleanup(self) -> None:
         """清理资源"""
         await self.client.aclose()
+    
+    async def initialize(self, config: Any) -> None:
+        """初始化运行时"""
+        # 支持 AgentConfig 对象或 dict
+        if hasattr(config, 'api_key'):
+            self.api_key = getattr(config, 'api_key', self.api_key)
+            self.base_url = getattr(config, 'base_url', self.base_url)
+        elif isinstance(config, dict):
+            self.api_key = config.get("api_key", self.api_key)
+            self.base_url = config.get("base_url", self.base_url)
+    
+    def supports_tool_calling(self) -> bool:
+        """是否支持工具调用"""
+        return True
+    
+    def execute_tool(self, name: str, args: dict) -> str:
+        """执行工具"""
+        import subprocess
+        
+        try:
+            if name == "read_file":
+                path = args.get("path")
+                with open(path, 'r', encoding='utf-8') as f:
+                    return f.read()[:10000]  # 限制大小
+            
+            elif name == "write_file":
+                path = args.get("path")
+                content = args.get("content")
+                Path(path).parent.mkdir(parents=True, exist_ok=True)
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write(content)
+                return f"✅ 写入成功：{path}"
+            
+            elif name == "list_files":
+                dir_path = args.get("dir_path")
+                files = list(Path(dir_path).glob("*"))
+                return "\n".join([str(f) for f in files[:50]])
+            
+            elif name == "exec_command":
+                command = args.get("command")
+                result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=60)
+                return f"stdout: {result.stdout}\nstderr: {result.stderr}\ncode: {result.returncode}"
+            
+            else:
+                return f"❌ 未知工具：{name}"
+                
+        except Exception as e:
+            return f"❌ 执行失败：{e}"
 
 
 class Agent:
