@@ -71,6 +71,81 @@ TEST_CASES = [
         "task": "1. 读取 README.md 2. 分析项目结构 3. 用 50 字总结项目状态",
         "expected": "成功完成多步骤任务",
         "timeout": 60
+    },
+    # ===== 复杂任务测试用例 =====
+    {
+        "id": "TC006",
+        "name": "系统负载分析",
+        "agent": "researcher",
+        "task": """
+        请分析当前系统负载情况：
+        1. 执行 'uptime' 命令获取系统负载
+        2. 执行 'free -h' 查看内存使用
+        3. 执行 'df -h /' 查看磁盘使用
+        4. 综合分析并给出系统健康状态评估（100 字内）
+        """,
+        "expected": "成功获取系统负载并分析",
+        "timeout": 90
+    },
+    {
+        "id": "TC007",
+        "name": "项目代码统计",
+        "agent": "researcher",
+        "task": """
+        请统计多 Agent 系统的代码规模：
+        1. 列出 core 目录中所有.py 文件
+        2. 读取每个文件并统计行数
+        3. 计算总行数和平均行数
+        4. 输出统计报告（包含文件数、总行数、最大文件）
+        """,
+        "expected": "成功生成代码统计报告",
+        "timeout": 90
+    },
+    {
+        "id": "TC008",
+        "name": "开发小脚本",
+        "agent": "coder",
+        "task": """
+        请开发一个 Python 小脚本，功能：
+        1. 读取 /etc/hosts 文件
+        2. 统计其中的 IP 地址数量
+        3. 输出统计结果
+        
+        要求：
+        - 脚本保存到 /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/count_hosts.py
+        - 脚本要能直接运行
+        - 添加必要的错误处理
+        """,
+        "expected": "成功创建可运行的 Python 脚本",
+        "timeout": 90
+    },
+    {
+        "id": "TC009",
+        "name": "日志分析报告",
+        "agent": "researcher",
+        "task": """
+        请分析自动化测试日志：
+        1. 读取 /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/automated-test.jsonl
+        2. 统计测试通过率和失败次数
+        3. 如果有失败，分析失败原因
+        4. 生成一份 200 字的测试质量报告
+        """,
+        "expected": "成功生成日志分析报告",
+        "timeout": 90
+    },
+    {
+        "id": "TC010",
+        "name": "Git 历史分析",
+        "agent": "researcher",
+        "task": """
+        请分析项目 Git 提交历史：
+        1. 执行 'git log --oneline -10' 获取最近 10 次提交
+        2. 分析提交模式和频率
+        3. 识别主要开发阶段
+        4. 输出 150 字的项目开发活跃度报告
+        """,
+        "expected": "成功生成 Git 分析报告",
+        "timeout": 90
     }
 ]
 
