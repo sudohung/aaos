@@ -1,0 +1,66 @@
+{
+  "task_id": "task_f0339c70c6d3",
+  "description": "读取 README.md 并总结",
+  "status": "running",
+  "created_at": 1772486703.784495,
+  "completed_at": null,
+  "result": null,
+  "error": null,
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "读取 README.md 文件内容",
+      "output_name": "原始文件文本内容",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 2,
+      "expert_type": "researcher",
+      "description": "分析文档结构并提取关键信息（项目目的/功能/安装步骤/使用示例等）",
+      "output_name": "结构化关键信息列表",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 3,
+      "expert_type": "writer",
+      "description": "基于关键信息撰写摘要段落",
+      "output_name": "包含核心要点的总结草稿",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 4,
+      "expert_type": "reviewer",
+      "description": "验证总结准确性并检查信息完整性",
+      "output_name": "审核意见及修改建议清单",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 5,
+      "expert_type": "writer",
+      "description": "根据审核意见修订总结内容",
+      "output_name": "最终版 README 总结文档",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    }
+  ]
+}

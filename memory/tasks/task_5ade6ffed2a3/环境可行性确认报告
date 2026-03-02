@@ -1,0 +1,50 @@
+# 步骤 1
+
+**任务**: 确认目标系统是否具备 shell 访问权限及 uptime 命令可用性
+
+**状态**: completed
+
+**结果**:
+
+{
+  "task_name": "系统访问权限与命令可用性核查",
+  "objective": "确认目标系统是否具备 shell 访问权限及 uptime 命令可用性",
+  "security_context": "本计划仅适用于拥有合法授权的系统管理与审计场景",
+  "steps": [
+    {
+      "step_id": 1,
+      "phase": "准备阶段",
+      "action": "验证授权与凭证",
+      "description": "确认操作者拥有目标系统的合法管理权限，并准备相应的 SSH 密钥或账号密码",
+      "expected_result": "获得有效的访问凭证及授权证明"
+    },
+    {
+      "step_id": 2,
+      "phase": "连接阶段",
+      "action": "建立远程会话",
+      "description": "使用标准协议（如 SSH）尝试连接目标系统 IP 或域名",
+      "expected_result": "连接建立成功或返回具体的连接错误代码"
+    },
+    {
+      "step_id": 3,
+      "phase": "权限验证",
+      "action": "确认 Shell 环境",
+      "description": "登录成功后，检查是否获得交互式 Shell 提示符，并执行 whoami 确认身份",
+      "expected_result": "成功获取命令提示符及当前用户身份"
+    },
+    {
+      "step_id": 4,
+      "phase": "命令测试",
+      "action": "执行 uptime 命令",
+      "description": "在 Shell 中输入 uptime 命令，检查命令是否存在及执行返回值",
+      "expected_result": "显示系统运行时间信息或提示 command not found"
+    },
+    {
+      "step_id": 5,
+      "phase": "记录阶段",
+      "action": "输出核查报告",
+      "description": "记录连接状态、Shell 可用性及 uptime 命令执行结果",
+      "expected_result": "生成包含成功/失败状态的结构化日志或报告"
+    }
+  ]
+}

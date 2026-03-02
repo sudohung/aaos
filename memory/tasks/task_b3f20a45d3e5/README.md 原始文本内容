@@ -1,0 +1,185 @@
+# 步骤 1
+
+**任务**: 使用文本编辑器或命令行工具读取 README.md 文件内容
+
+**状态**: completed
+
+**结果**:
+
+要读取 `README.md` 文件的内容，你可以使用多种方法，具体取决于你的操作系统、偏好工具以及使用场景。以下是常见且实用的方式：
+
+---
+
+## 一、使用命令行工具
+
+### 1. Linux / macOS
+
+```bash
+# 查看文件内容
+cat README.md
+
+# 分页查看（适合大文件）
+less README.md
+
+# 查看前/后若干行
+head -n 20 README.md
+tail -n 20 README.md
+
+# 带行号查看
+cat -n README.md
+
+# 高亮显示（需安装 bat）
+bat README.md
+```
+
+### 2. Windows（CMD / PowerShell）
+
+```cmd
+# CMD
+type README.md
+
+# PowerShell
+Get-Content README.md
+cat README.md        # cat 是 Get-Content 的别名
+more README.md       # 分页查看
+```
+
+---
+
+## 二、使用文本编辑器
+
+### 图形界面编辑器
+
+- **VS Code**：`code README.md`
+- **Sublime Text**：`subl README.md`
+- **Notepad++（Windows）**：右键打开或拖入
+- **Vim / Neovim（终端）**：`vim README.md`
+- **Emacs**：`emacs README.md`
+- **Nano（简单终端编辑器）**：`nano README.md`
+
+---
+
+## 三、使用编程语言读取
+
+### 1. Python
+
+```python
+# 方法1：基础读取
+with open('README.md', 'r', encoding='utf-8') as f:
+    content = f.read()
+    print(content)
+
+# 方法2：逐行读取
+with open('README.md', 'r', encoding='utf-8') as f:
+    for line in f:
+        print(line, end='')
+
+# 方法3：使用 pathlib（推荐）
+from pathlib import Path
+content = Path('README.md').read_text(encoding='utf-8')
+print(content)
+```
+
+### 2. Node.js
+
+```javascript
+// 同步读取
+const fs = require('fs');
+const content = fs.readFileSync('README.md', 'utf8');
+console.log(content);
+
+// 异步读取
+fs.readFile('README.md', 'utf8', (err, data) => {
+    if (err) throw err;
+    console.log(data);
+});
+
+// 使用 Promise
+const fsPromises = require('fs').promises;
+async function read() {
+    const content = await fsPromises.readFile('README.md', 'utf8');
+    console.log(content);
+}
+read();
+```
+
+### 3. Go
+
+```go
+package main
+
+import (
+    "fmt"
+    "io/ioutil"
+    "log"
+)
+
+func main() {
+    content, err := ioutil.ReadFile("README.md")
+    if err != nil {
+        log.Fatal(err)
+    }
+    fmt.Println(string(content))
+}
+```
+
+### 4. Bash 脚本
+
+```bash
+#!/bin/bash
+if [ -f "README.md" ]; then
+    cat README.md
+else
+    echo "文件不存在"
+fi
+```
+
+---
+
+## 四、实用工具脚本（Python）
+
+```python
+#!/usr/bin/env python3
+import sys
+from pathlib import Path
+
+def read_file(filename='README.md'):
+    path = Path(filename)
+    if not path.exists():
+        print(f"错误: 文件 '{filename}' 不存在")
+        sys.exit(1)
+    
+    content = path.read_text(encoding='utf-8')
+    print(content)
+    print(f"\n文件大小: {path.stat().st_size} 字节")
+    print(f"总行数: {len(content.splitlines())}")
+
+if __name__ == '__main__':
+    file = sys.argv[1] if len(sys.argv) > 1 else 'README.md'
+    read_file(file)
+```
+
+---
+
+## 五、方法对比与建议
+
+| 方法             | 适用场景           | 优点                     |
+|------------------|--------------------|--------------------------|
+| `cat` / `type`   | 快速查看           | 简单、无需额外工具       |
+| `less` / `more`  | 查看大文件         | 支持分页、搜索           |
+| 文本编辑器       | 查看 + 编辑        | 图形界面、语法高亮       |
+| 编程语言读取     | 自动化、处理内容   | 灵活、可集成到程序中     |
+| 自定义脚本       | 批量处理、扩展功能 | 可定制、可复用           |
+
+---
+
+## 六、注意事项
+
+1. **编码问题**：推荐使用 `UTF-8` 编码读取文件，避免乱码。
+2. **路径问题**：确保在正确的目录下执行命令或脚本。
+3. **权限问题**：确保当前用户有读取该文件的权限。
+4. **大文件处理**：对于大型 README 文件，建议使用 `less` 或逐行读取方式。
+
+---
+
+选择最适合你当前环境和需求的方式即可。如需进一步帮助，例如解析 Markdown 内容或转换为其他格式，也可以继续提问。

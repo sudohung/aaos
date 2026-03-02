@@ -1,0 +1,190 @@
+# 步骤 1
+
+**任务**: 读取项目根目录下的 README.md 文件内容
+
+**状态**: completed
+
+**结果**:
+
+以下是读取项目根目录下 `README.md` 文件内容的多种高质量实现方式，涵盖 Python、Node.js、Java、Go 和 Bash，适用于不同开发场景。所有示例均包含错误处理、编码设置和路径处理，确保健壮性与可移植性。
+
+---
+
+## ✅ Python 实现
+
+### 方法一：基础读取
+```python
+from pathlib import Path
+
+def read_readme():
+    readme_path = Path(__file__).parent / 'README.md'
+    try:
+        content = readme_path.read_text(encoding='utf-8')
+        return content
+    except FileNotFoundError:
+        print("错误：README.md 文件不存在")
+    except Exception as e:
+        print(f"读取文件时出错：{e}")
+    return None
+
+# 使用示例
+if __name__ == "__main__":
+    content = read_readme()
+    if content:
+        print(content)
+```
+
+### 方法二：获取项目根目录（兼容脚本与模块）
+```python
+import os
+from pathlib import Path
+
+def get_project_root():
+    """尝试通过 .git 或 pyproject.toml 识别项目根目录"""
+    current = Path(__file__).resolve()
+    for parent in current.parents:
+        if (parent / '.git').exists() or (parent / 'pyproject.toml').exists():
+            return parent
+    return current.parent
+
+def read_readme():
+    readme_path = get_project_root() / 'README.md'
+    try:
+        with open(readme_path, 'r', encoding='utf-8') as f:
+            return f.read()
+    except Exception as e:
+        print(f"读取失败：{e}")
+        return None
+```
+
+---
+
+## ✅ Node.js 实现
+
+### 方法一：同步读取
+```javascript
+const fs = require('fs');
+const path = require('path');
+
+function readReadme() {
+    const readmePath = path.join(__dirname, 'README.md');
+    try {
+        const content = fs.readFileSync(readmePath, 'utf-8');
+        return content;
+    } catch (err) {
+        console.error('读取 README.md 失败:', err.message);
+        return null;
+    }
+}
+
+console.log(readReadme());
+```
+
+### 方法二：异步读取（推荐）
+```javascript
+const fs = require('fs').promises;
+const path = require('path');
+
+async function readReadme() {
+    const readmePath = path.join(__dirname, 'README.md');
+    try {
+        const content = await fs.readFile(readmePath, 'utf-8');
+        return content;
+    } catch (err) {
+        console.error('读取 README.md 失败:', err.message);
+        return null;
+    }
+}
+
+readReadme().then(content => {
+    if (content) console.log(content);
+});
+```
+
+---
+
+## ✅ Java 实现
+```java
+import java.nio.file.*;
+import java.io.IOException;
+
+public class ReadmeReader {
+    public static String readReadme() {
+        Path readmePath = Paths.get("README.md");
+        try {
+            return Files.readString(readmePath, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            System.err.println("读取 README.md 失败: " + e.getMessage());
+            return null;
+        }
+    }
+
+    public static void main(String[] args) {
+        String content = readReadme();
+        if (content != null) System.out.println(content);
+    }
+}
+```
+
+---
+
+## ✅ Go 实现
+```go
+package main
+
+import (
+    "fmt"
+    "io/ioutil"
+    "os"
+)
+
+func readReadme() (string, error) {
+    data, err := ioutil.ReadFile("README.md")
+    if err != nil {
+        return "", err
+    }
+    return string(data), nil
+}
+
+func main() {
+    content, err := readReadme()
+    if err != nil {
+        fmt.Fprintf(os.Stderr, "读取失败: %v\n", err)
+        return
+    }
+    fmt.Println(content)
+}
+```
+
+---
+
+## ✅ Bash 脚本实现
+```bash
+#!/bin/bash
+
+README_FILE="README.md"
+
+if [ -f "$README_FILE" ]; then
+    cat "$README_FILE"
+else
+    echo "错误：$README_FILE 不存在" >&2
+    exit 1
+fi
+```
+
+---
+
+## 🔒 最佳实践建议
+
+| 项目             | 建议                                                         |
+|------------------|--------------------------------------------------------------|
+| 编码             | 始终使用 UTF-8 编码                                          |
+| 路径处理         | 使用 `pathlib`（Python）、`path`（Node.js）等库处理路径     |
+| 错误处理         | 捕获并处理 `FileNotFound` 等异常，避免程序崩溃              |
+| 项目根目录识别   | 可通过 `.git`、`pyproject.toml` 等标志文件动态定位根目录    |
+| 大文件处理       | 使用流式读取，避免一次性加载大文件到内存                    |
+| 权限检查         | 在读取前检查文件可读权限，提高健壮性                        |
+
+---
+
+如您有特定语言偏好或运行环境（如浏览器、服务器、嵌入式等），欢迎进一步说明，我可提供更有针对性的实现方案。

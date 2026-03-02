@@ -1,0 +1,249 @@
+# 步骤 3
+
+**任务**: 遍历 core 目录所有.py 文件，统计代码行数、函数数、类数
+
+**状态**: completed
+
+**结果**:
+
+## 步骤 3：Python 代码静态分析与指标统计框架
+
+基于前两步构建的系统监控与数据分析能力，本步骤将聚焦于**代码库自身的健康度与规模分析**。我们将针对 `core` 目录下的所有 Python 文件，利用 Python 标准库 `ast`（抽象语法树）和 `pathlib` 进行精确的静态分析，统计代码行数（LOC）、函数数量及类数量。
+
+相比简单的正则匹配，使用 `ast` 模块能准确识别语法结构，避免将字符串中的 `def` 或注释中的 `class` 误判，确保统计结果的准确性。
+
+---
+
+### 1. 核心实现方案
+
+本方案采用面向对象设计，封装了文件遍历、行统计、AST 解析及报告生成逻辑。具备以下特性：
+- **准确性**：使用 `ast` 解析语法树，避免正则误判。
+- **健壮性**：处理编码错误、语法错误文件，防止单文件异常中断整体任务。
+- **详细度**：区分总行数、代码行、注释行、空行。
+- **无依赖**：仅使用 Python 标准库。
+
+```python
+import ast
+import os
+from pathlib import Path
+from typing import Dict, List, Tuple, Optional
+from dataclasses import dataclass
+
+@dataclass
+class FileMetrics:
+    """单个文件的 metrics 数据容器"""
+    file_path: str
+    total_lines: int = 0
+    code_lines: int = 0
+    comment_lines: int = 0
+    blank_lines: int = 0
+    function_count: int = 0
+    class_count: int = 0
+    error_msg: Optional[str] = None
+
+class CodeAnalyzer:
+    """Python 代码静态分析器"""
+
+    def __init__(self, root_dir: str = "core"):
+        self.root_path = Path(root_dir)
+        self.metrics: List[FileMetrics] = []
+
+    def analyze_lines(self, content: str) -> Tuple[int, int, int, int]:
+        """
+        统计行数：总行、代码行、注释行、空行
+        注意：含代码的行即使有注释也算作代码行
+        """
+        lines = content.splitlines()
+        total = len(lines)
+        blank = 0
+        comment = 0
+        code = 0
+
+        for line in lines:
+            stripped = line.strip()
+            if not stripped:
+                blank += 1
+            elif stripped.startswith('#'):
+                comment += 1
+            else:
+                code += 1
+        
+        return total, code, comment, blank
+
+    def analyze_ast(self, content: str) -> Tuple[int, int]:
+        """
+        使用 AST 解析函数和类的数量
+        """
+        try:
+            tree = ast.parse(content)
+            func_count = 0
+            class_count = 0
+            
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    func_count += 1
+                elif isinstance(node, ast.ClassDef):
+                    class_count += 1
+            
+            return func_count, class_count
+        except SyntaxError as e:
+            raise ValueError(f"Syntax Error: {e}")
+
+    def analyze_file(self, file_path: Path) -> FileMetrics:
+        """分析单个文件"""
+        metrics = FileMetrics(file_path=str(file_path))
+        
+        try:
+            # 尝试多种编码读取
+            content = None
+            for encoding in ['utf-8', 'gbk', 'latin-1']:
+                try:
+                    with open(file_path, 'r', encoding=encoding) as f:
+                        content = f.read()
+                    break
+                except UnicodeDecodeError:
+                    continue
+            
+            if content is None:
+                metrics.error_msg = "Unable to decode file"
+                return metrics
+
+            # 行统计
+            total, code, comment, blank = self.analyze_lines(content)
+            metrics.total_lines = total
+            metrics.code_lines = code
+            metrics.comment_lines = comment
+            metrics.blank_lines = blank
+
+            # AST 统计
+            funcs, classes = self.analyze_ast(content)
+            metrics.function_count = funcs
+            metrics.class_count = classes
+
+        except Exception as e:
+            metrics.error_msg = str(e)
+        
+        return metrics
+
+    def traverse_and_analyze(self) -> List[FileMetrics]:
+        """遍历目录并分析所有 .py 文件"""
+        if not self.root_path.exists():
+            print(f"Error: Directory '{self.root_path}' does not exist.")
+            return []
+
+        py_files = list(self.root_path.rglob("*.py"))
+        # 过滤掉常见虚拟环境或缓存目录
+        py_files = [
+            f for f in py_files 
+            if not any(part.startswith('.') or part == '__pycache__' or part == 'venv' for part in f.parts)
+        ]
+
+        print(f"Found {len(py_files)} Python files in '{self.root_path}'. Analyzing...\n")
+
+        for file_path in py_files:
+            metrics = self.analyze_file(file_path)
+            self.metrics.append(metrics)
+            
+        return self.metrics
+
+    def report(self):
+        """生成控制台报告"""
+        if not self.metrics:
+            return
+
+        # 打印表头
+        print(f"{'File':<40} {'Total':<8} {'Code':<8} {'Func':<6} {'Class':<6} {'Status'}")
+        print("-" * 80)
+        
+        total_sum = {
+            'total': 0, 'code': 0, 'func': 0, 'class': 0
+        }
+        error_count = 0
+
+        for m in self.metrics:
+            status = "OK" if not m.error_msg else f"ERR ({m.error_msg[:15]})"
+            if m.error_msg:
+                error_count += 1
+            
+            # 累加总计
+            total_sum['total'] += m.total_lines
+            total_sum['code'] += m.code_lines
+            total_sum['func'] += m.function_count
+            total_sum['class'] += m.class_count
+
+            # 打印行 (文件名截断以防过长)
+            fname = m.file_path[-36:] if len(m.file_path) > 36 else m.file_path
+            print(f"{fname:<40} {m.total_lines:<8} {m.code_lines:<8} {m.function_count:<6} {m.class_count:<6} {status}")
+
+        # 打印总计
+        print("-" * 80)
+        print(f"{'TOTAL':<40} {total_sum['total']:<8} {total_sum['code']:<8} {total_sum['func']:<6} {total_sum['class']:<6} {error_count} Errors")
+        print("\nAnalysis Complete.")
+
+# 入口函数
+def run_core_analysis(target_dir: str = "core"):
+    analyzer = CodeAnalyzer(root_dir=target_dir)
+    analyzer.traverse_and_analyze()
+    analyzer.report()
+
+if __name__ == "__main__":
+    # 默认分析 core 目录
+    run_core_analysis()
+```
+
+---
+
+### 2. 方案亮点与细节说明
+
+#### 2.1 精确的行统计逻辑
+简单的 `wc -l` 无法区分代码与注释。本方案实现了以下分类逻辑：
+- **空行 (Blank)**：去除空白字符后长度为 0 的行。
+- **注释行 (Comment)**：去除空白字符后以 `#` 开头的行。
+- **代码行 (Code)**：其余行（包含行尾注释的代码行仍计为代码行，符合大多数 SLOC 标准）。
+
+#### 2.2 基于 AST 的结构识别
+使用 `ast.walk(tree)` 遍历语法树：
+- **函数**：同时统计 `FunctionDef`（普通函数）和 `AsyncFunctionDef`（异步函数）。
+- **类**：统计 `ClassDef`。
+- **嵌套支持**：会自动统计类内部的方法以及嵌套定义的函数，这更能反映代码的实际复杂度。
+
+#### 2.3 异常处理与兼容性
+- **编码兼容**：依次尝试 `utf-8`, `gbk`, `latin-1`，防止因文件编码问题导致脚本崩溃。
+- **语法容错**：若某文件存在语法错误（`SyntaxError`），捕获异常并标记为 `ERR`，继续分析其他文件，确保任务完成。
+- **目录过滤**：自动排除 `.git`, `__pycache__`, `venv` 等无关目录，聚焦核心代码。
+
+---
+
+### 3. 使用示例与输出预览
+
+#### 3.1 执行方式
+将上述代码保存为 `analyze_code.py`，确保当前目录下存在 `core` 文件夹，然后运行：
+
+```bash
+python analyze_code.py
+```
+
+#### 3.2 预期输出示例
+```text
+Found 5 Python files in 'core'. Analyzing...
+
+File                                     Total    Code     Func   Class  Status
+--------------------------------------------------------------------------------
+core/utils/helper.py                     120      95       12     2      OK
+core/models/user.py                      350      280      25     5      OK
+core/services/api.py                     500      410      40     3      OK
+core/tests/test_main.py                  200      150      15     1      OK
+core/legacy/old_script.py                50       30       2      0      ERR (Syntax Err...)
+--------------------------------------------------------------------------------
+TOTAL                                    1220     965      94     11     1 Errors
+
+Analysis Complete.
+```
+
+### 4. 扩展建议
+若需将此集成到 CI/CD 流程或前两步的系统监控框架中：
+1.  **JSON 输出**：修改 `report` 方法，支持输出 JSON 格式，便于后续步骤解析。
+2.  **阈值告警**：在 `report` 中增加逻辑，若单个文件代码行超过 1000 或函数数超过 50，输出警告。
+3.  **复杂度分析**：利用 `ast` 进一步计算圈复杂度（Cyclomatic Complexity），评估代码质量。
+
+此方案可作为代码质量门禁的基础工具，与前两步的系统资源监控共同构成完整的**运维与开发效能监控体系**。

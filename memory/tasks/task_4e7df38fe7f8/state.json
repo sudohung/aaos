@@ -1,0 +1,22 @@
+{
+  "task_id": "task_4e7df38fe7f8",
+  "description": "读取 README.md 并总结",
+  "status": "failed",
+  "created_at": 1772477714.59428,
+  "completed_at": null,
+  "result": null,
+  "error": "步骤 1 失败：未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "读取 README.md 并总结",
+      "output_name": "result.md",
+      "status": "failed",
+      "result": null,
+      "error": "未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+      "started_at": 1772477718.077152,
+      "completed_at": 1772477724.532422
+    }
+  ]
+}

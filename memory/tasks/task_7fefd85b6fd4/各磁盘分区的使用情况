@@ -1,0 +1,20 @@
+# 步骤 3
+
+**任务**: 执行 df -h 命令获取磁盘使用情况
+
+**状态**: completed
+
+**结果**:
+
+stdout: 文件系统        大小  已用  可用 已用% 挂载点
+tmpfs           1.6G  2.2M  1.6G    1% /run
+/dev/sda3        98G   49G   45G   53% /
+tmpfs           7.8G  113M  7.7G    2% /dev/shm
+tmpfs           5.0M  4.0K  5.0M    1% /run/lock
+/dev/sda2       512M  6.1M  506M    2% /boot/efi
+tmpfs           1.6G  1.7M  1.6G    1% /run/user/1000
+/dev/sr0        152M  152M     0  100% /media/hung/CDROM
+/dev/sr1        4.7G  4.7G     0  100% /media/hung/Ubuntu 22.04.4 LTS amd64
+
+stderr: 
+code: 0

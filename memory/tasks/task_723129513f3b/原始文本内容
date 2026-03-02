@@ -1,0 +1,128 @@
+# 步骤 1
+
+**任务**: 使用命令行工具读取 README.md 文件内容
+
+**状态**: completed
+
+**结果**:
+
+# 使用命令行工具读取 README.md 文件内容
+
+在类 Unix 系统（如 Linux 和 macOS）中，有多种命令行工具可以查看 `README.md` 文件内容。以下是常用方法及其适用场景：
+
+## 1. `cat` 命令（最常用）
+```bash
+cat README.md
+```
+- 适用于查看小文件内容。
+- 一次性输出全部内容到终端。
+
+## 2. `less` 命令（推荐用于大文件）
+```bash
+less README.md
+```
+- 支持分页浏览，适合查看大文件。
+- 常用操作：
+  - `空格`：向下翻页
+  - `b`：向上翻页
+  - `q`：退出
+  - `/关键词`：搜索内容
+  - `n` / `N`：查找下一个/上一个匹配项
+
+## 3. `more` 命令
+```bash
+more README.md
+```
+- 基本分页查看功能，功能较 `less` 简单。
+
+## 4. `head` / `tail` 命令（查看部分内容）
+```bash
+# 查看前 20 行
+head -n 20 README.md
+
+# 查看后 10 行
+tail -n 10 README.md
+```
+- 适用于快速预览文件开头或结尾。
+
+## 5. 文本编辑器（查看并可编辑）
+```bash
+nano README.md    # 简单易用
+vim README.md     # 功能强大
+```
+- 适合需要编辑文件内容的场景。
+
+## 6. `bat` 命令（带语法高亮，需安装）
+```bash
+bat README.md
+```
+- 提供语法高亮、行号、Git 集成等增强功能。
+- 安装方式：
+  ```bash
+  # macOS
+  brew install bat
+
+  # Ubuntu/Debian
+  sudo apt install bat
+
+  # Windows (使用 Chocolatey)
+  choco install bat
+  ```
+
+## 7. 渲染 Markdown 格式（可选）
+```bash
+# 使用 grip 工具在浏览器中预览渲染后的 Markdown
+grip README.md
+
+# 安装 grip
+pip install grip
+```
+
+## 8. Windows 命令行（PowerShell / CMD）
+```powershell
+# PowerShell
+Get-Content README.md
+type README.md
+
+# CMD
+type README.md
+```
+
+## 方法对比
+
+| 命令         | 适用场景       | 优点                     |
+|--------------|----------------|--------------------------|
+| `cat`        | 小文件快速查看 | 简单直接                 |
+| `less`       | 大文件浏览     | 支持搜索、分页           |
+| `head/tail`  | 查看部分行     | 快速预览首尾内容         |
+| `nano/vim`   | 查看并编辑     | 可修改文件内容           |
+| `bat`        | 美化输出       | 语法高亮、行号、Git 支持 |
+| `grip`       | 渲染 Markdown  | 浏览器中预览格式化内容   |
+
+## 实用技巧
+
+```bash
+# 带行号查看
+cat -n README.md
+
+# 显示非打印字符
+cat -A README.md
+
+# 压缩连续空行
+cat -s README.md
+
+# 查看文件编码
+file README.md
+
+# 统计行数
+wc -l README.md
+```
+
+## 推荐方案
+
+- ✅ **日常查看**：`cat README.md`
+- ✅ **大文件浏览**：`less README.md`
+- ✅ **美化输出**：`bat README.md`
+- ✅ **渲染预览**：`grip README.md`
+
+选择最适合你需求的工具，可以显著提升命令行下阅读 Markdown 文件的体验。

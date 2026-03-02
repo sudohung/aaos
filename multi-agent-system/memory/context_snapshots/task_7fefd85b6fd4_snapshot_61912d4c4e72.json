@@ -1,0 +1,16 @@
+{
+  "id": "snapshot_61912d4c4e72",
+  "task_id": "task_7fefd85b6fd4",
+  "step_index": 2,
+  "context_summary": "",
+  "key_facts": [],
+  "previous_results": [
+    "stdout:  00:47:32 up 5 days, 21:18,  1 user,  load average: 0.12, 0.14, 0.28\n\nstderr: \ncode: 0",
+    "stdout:                total        used        free      shared  buff/cache   available\n内存：       15Gi       6.3Gi       1.9Gi       194Mi       7.3Gi       9.3Gi\n交换：      2.0Gi       0.0Ki       2.0Gi\n\nstderr: \ncode: 0"
+  ],
+  "shared_state": {},
+  "critical_info": {},
+  "important_info": {},
+  "timestamp": 1772469964.688264,
+  "ttl": 7200
+}

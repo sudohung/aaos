@@ -1,0 +1,12 @@
+# 步骤 1
+
+**任务**: 使用 exec_command 工具执行 uptime 命令
+
+**状态**: completed
+
+**结果**:
+
+stdout:  00:47:05 up 5 days, 21:17,  1 user,  load average: 0.20, 0.16, 0.29
+
+stderr: 
+code: 0

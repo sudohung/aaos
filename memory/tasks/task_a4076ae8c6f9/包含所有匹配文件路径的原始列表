@@ -1,0 +1,203 @@
+# 步骤 2
+
+**任务**: 使用文件系统命令（如 find 或 os.walk）检索 'core' 目录下所有扩展名为 .py 的文件
+
+**状态**: completed
+
+**结果**:
+
+以下是检索 `'core'` 目录下所有扩展名为 `.py` 的文件的多种专业实现方案，涵盖 Python 和 Shell 方法，适用于不同平台和场景。
+
+---
+
+## 方案一：Python - os.walk（推荐，跨平台）
+
+```python
+import os
+
+def find_py_files_os_walk(core_dir):
+    """使用 os.walk 遍历 core 目录，查找所有 .py 文件"""
+    py_files = []
+    for root, dirs, files in os.walk(core_dir):
+        for file in files:
+            if file.endswith('.py'):
+                py_files.append(os.path.join(root, file))
+    return py_files
+
+# 使用示例
+if __name__ == "__main__":
+    core_path = "/absolute/path/to/core"  # 替换为实际路径
+    files = find_py_files_os_walk(core_path)
+    for f in files:
+        print(f)
+```
+
+---
+
+## 方案二：Python - pathlib（现代、简洁）
+
+```python
+from pathlib import Path
+
+def find_py_files_pathlib(core_dir):
+    """使用 pathlib 递归查找所有 .py 文件"""
+    core_path = Path(core_dir)
+    return list(core_path.rglob('*.py'))
+
+# 使用示例
+if __name__ == "__main__":
+    core_path = "/absolute/path/to/core"
+    files = find_py_files_pathlib(core_path)
+    for f in files:
+        print(f.resolve())
+```
+
+---
+
+## 方案三：Python - glob（简洁，但功能略弱）
+
+```python
+import glob
+import os
+
+def find_py_files_glob(core_dir):
+    """使用 glob 查找所有 .py 文件（递归）"""
+    pattern = os.path.join(core_dir, '**', '*.py')
+    return glob.glob(pattern, recursive=True)
+
+# 使用示例
+if __name__ == "__main__":
+    core_path = "/absolute/path/to/core"
+    files = find_py_files_glob(core_path)
+    for f in files:
+        print(f)
+```
+
+---
+
+## 方案四：Shell - find 命令（适用于 Unix/Linux/macOS）
+
+```bash
+# 查找 core 目录下所有 .py 文件
+find /absolute/path/to/core -type f -name "*.py"
+```
+
+### 可选增强：
+
+```bash
+# 显示详细信息
+find /absolute/path/to/core -type f -name "*.py" -ls
+
+# 排除 __pycache__ 目录
+find /absolute/path/to/core -type f -name "*.py" -not -path "*/__pycache__/*"
+
+# 统计文件数量
+find /absolute/path/to/core -type f -name "*.py" | wc -l
+```
+
+---
+
+## 方案五：增强版 Python 实现（含错误处理与统计）
+
+```python
+import os
+from pathlib import Path
+from typing import List, Dict
+from datetime import datetime
+
+class PyFileFinder:
+    def __init__(self, core_dir: str):
+        self.core_path = Path(core_dir).resolve()
+        self.py_files: List[Path] = []
+        self.stats: Dict = {}
+
+    def validate_directory(self) -> bool:
+        if not self.core_path.exists():
+            raise FileNotFoundError(f"目录不存在: {self.core_path}")
+        if not self.core_path.is_dir():
+            raise NotADirectoryError(f"路径不是目录: {self.core_path}")
+        return True
+
+    def find_files(self, method: str = 'pathlib') -> List[Path]:
+        self.validate_directory()
+        if method == 'pathlib':
+            self.py_files = list(self.core_path.rglob('*.py'))
+        elif method == 'os_walk':
+            for root, _, files in os.walk(self.core_path):
+                for f in files:
+                    if f.endswith('.py'):
+                        self.py_files.append(Path(root) / f)
+        elif method == 'glob':
+            import glob
+            pattern = os.path.join(str(self.core_path), '**', '*.py')
+            self.py_files = [Path(p) for p in glob.glob(pattern, recursive=True)]
+        else:
+            raise ValueError(f"不支持的方法: {method}")
+        return self.py_files
+
+    def get_statistics(self) -> Dict:
+        self.stats = {
+            'total_files': len(self.py_files),
+            'directory': str(self.core_path),
+            'scan_time': datetime.now().isoformat(),
+            'files_by_depth': {},
+            'largest_file': None,
+            'total_size': 0
+        }
+        max_size = 0
+        for f in self.py_files:
+            try:
+                size = f.stat().st_size
+                self.stats['total_size'] += size
+                if size > max_size:
+                    max_size = size
+                    self.stats['largest_file'] = str(f)
+                depth = len(f.relative_to(self.core_path).parts) - 1
+                self.stats['files_by_depth'][depth] = self.stats['files_by_depth'].get(depth, 0) + 1
+            except Exception:
+                continue
+        return self.stats
+
+    def print_results(self, verbose: bool = False):
+        print(f"\n📁 扫描目录: {self.core_path}")
+        print(f"📊 找到 {len(self.py_files)} 个 .py 文件\n")
+        for i, f in enumerate(self.py_files, 1):
+            print(f"{i}. {f}")
+            if verbose:
+                try:
+                    size = f.stat().st_size
+                    print(f"   大小: {size} 字节")
+                except Exception:
+                    pass
+        if self.stats:
+            print(f"\n📈 统计信息:")
+            print(f"   总文件大小: {self.stats['total_size']} 字节")
+            if self.stats['largest_file']:
+                print(f"   最大文件: {self.stats['largest_file']}")
+
+# 使用示例
+if __name__ == "__main__":
+    finder = PyFileFinder("/absolute/path/to/core")
+    try:
+        finder.find_files(method='pathlib')
+        finder.get_statistics()
+        finder.print_results(verbose=True)
+    except Exception as e:
+        print(f"❌ 错误: {e}")
+```
+
+---
+
+## 方案对比总结
+
+| 方案         | 优点                          | 缺点                     | 推荐场景             |
+|--------------|-------------------------------|--------------------------|----------------------|
+| os.walk      | 兼容性好，控制灵活            | 代码略冗长               | 需自定义遍历逻辑     |
+| pathlib      | 简洁现代，面向对象            | Python 3.4+              | 推荐默认使用         |
+| glob         | 最简单，一行代码              | 功能有限，无法过滤目录   | 快速原型             |
+| find 命令    | 快速，无需 Python 环境        | 仅适用于类 Unix 系统     | Shell 脚本或终端操作 |
+| 增强版类     | 功能完整，含统计和错误处理    | 代码量较大               | 生产环境或工具开发   |
+
+---
+
+✅ 推荐默认使用 `pathlib.rglob()` 方法，兼顾简洁性与功能。如需更复杂功能（如统计、错误处理、跨平台支持），可采用增强版类实现。

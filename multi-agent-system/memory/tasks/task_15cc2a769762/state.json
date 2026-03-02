@@ -1,0 +1,10 @@
+{
+  "task_id": "task_15cc2a769762",
+  "description": "分析当前运行的进程，执行 ps aux 找出资源占用最高的 5 个进程",
+  "status": "pending",
+  "created_at": 1772469524.143316,
+  "completed_at": null,
+  "result": null,
+  "error": null,
+  "steps": []
+}

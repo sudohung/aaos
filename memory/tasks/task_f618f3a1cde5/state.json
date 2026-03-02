@@ -1,0 +1,22 @@
+{
+  "task_id": "task_f618f3a1cde5",
+  "description": "在 /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs 创建测试文件",
+  "status": "failed",
+  "created_at": 1772480404.242331,
+  "completed_at": null,
+  "result": null,
+  "error": "步骤 1 失败：未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "在 /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs 创建测试文件",
+      "output_name": "result.md",
+      "status": "failed",
+      "result": null,
+      "error": "未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+      "started_at": 1772480427.4792,
+      "completed_at": 1772480433.969383
+    }
+  ]
+}

@@ -1,0 +1,176 @@
+{
+  "task_id": "task_c6e9659ab73d",
+  "description": "\n请执行一次完整的系统诊断：\n\n1. **系统资源分析**\n   - 执行 uptime、free -h、df -h 命令\n   - 分析 CPU、内存、磁盘使用趋势\n\n2. **代码质量分析**\n   - 扫描 core 目录所有.py 文件\n   - 统计代码行数、函数数、类数\n   - 识别代码复杂度最高的文件\n\n3. **测试健康度分析**\n   - 读取 /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/automated-test.jsonl\n   - 计算测试通过率趋势\n   - 识别失败模式和频率\n\n4. **Git 历史分析**\n   - 分析最近 30 次提交\n   - 识别开发热点模块\n   - 评估开发活跃度\n\n5. **生成综合报告**\n   - 保存报告到 /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/mega-diagnosis-20260303-0040.md\n   - 包含所有分析结果和改进建议\n   - 报告不少于 500 字\n\n请逐步执行以上任务。\n",
+  "status": "running",
+  "created_at": 1772469603.938227,
+  "completed_at": null,
+  "result": null,
+  "error": null,
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "执行 uptime 命令获取系统运行时间和负载信息",
+      "output_name": "系统运行时间和负载数据",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 2,
+      "expert_type": "researcher",
+      "description": "执行 free -h 命令获取内存使用情况",
+      "output_name": "内存使用数据（总量、已用、可用、百分比）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 3,
+      "expert_type": "researcher",
+      "description": "执行 df -h 命令获取磁盘使用情况",
+      "output_name": "磁盘使用数据（各分区容量、已用、可用、百分比）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 4,
+      "expert_type": "researcher",
+      "description": "列出 core 目录下所有 .py 文件",
+      "output_name": "core 目录中所有 Python 文件的路径列表",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 5,
+      "expert_type": "coder",
+      "description": "读取每个 .py 文件并统计代码行数、函数数（def）、类数（class）",
+      "output_name": "每个文件的代码统计信息（行数、函数数、类数）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 6,
+      "expert_type": "coder",
+      "description": "根据代码统计识别复杂度最高的文件（行数+函数数+类数综合评估）",
+      "output_name": "复杂度最高的文件名称和复杂度指标",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 7,
+      "expert_type": "researcher",
+      "description": "读取 /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/automated-test.jsonl 文件",
+      "output_name": "测试日志原始数据",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 8,
+      "expert_type": "coder",
+      "description": "解析测试日志，计算测试通过率趋势（按时间分组统计）",
+      "output_name": "测试通过率趋势数据（时间序列、通过率百分比）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 9,
+      "expert_type": "coder",
+      "description": "分析测试失败模式，统计各类失败原因的出现频率",
+      "output_name": "失败模式列表及其出现频率",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 10,
+      "expert_type": "researcher",
+      "description": "执行 git log -30 命令获取最近 30 次提交记录",
+      "output_name": "最近 30 次提交的详细信息（提交哈希、作者、时间、修改文件）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 11,
+      "expert_type": "coder",
+      "description": "分析提交记录，识别被修改最频繁的文件/模块（开发热点）",
+      "output_name": "开发热点模块列表（文件路径、修改次数）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 12,
+      "expert_type": "coder",
+      "description": "评估开发活跃度（提交频率、贡献者分布、时间分布）",
+      "output_name": "开发活跃度评估数据（日均提交数、活跃贡献者数等）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 13,
+      "expert_type": "writer",
+      "description": "整合所有分析结果，生成综合诊断报告（包含系统资源、代码质量、测试健康度、Git 历史分析）",
+      "output_name": "完整的诊断报告内容（Markdown 格式，不少于 500 字）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 14,
+      "expert_type": "writer",
+      "description": "将报告写入 /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/mega-diagnosis-20260303-0040.md",
+      "output_name": "报告文件成功保存",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 15,
+      "expert_type": "reviewer",
+      "description": "验证报告文件是否存在且内容完整（字数检查、章节完整性检查）",
+      "output_name": "报告验证结果（通过/不通过及原因）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    }
+  ]
+}

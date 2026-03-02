@@ -1,0 +1,12 @@
+{
+  "global": {
+    "initial_description": "读取 README.md 并总结",
+    "initial_description_updated_by": "task_3d5a6e949c55",
+    "initial_description_updated_at": 1772487960.287924,
+    "test_id": "TC001",
+    "test_id_updated_by": "task_3d5a6e949c55",
+    "test_id_updated_at": 1772487960.288311
+  },
+  "users": {},
+  "projects": {}
+}

@@ -1,0 +1,66 @@
+{
+  "task_id": "task_d430dd66b8b0",
+  "description": "读取 README.md 并总结",
+  "status": "failed",
+  "created_at": 1772485804.238898,
+  "completed_at": null,
+  "result": null,
+  "error": "步骤 1 失败：未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "planner",
+      "description": "制定 README 总结的结构框架和字数限制",
+      "output_name": "总结结构规范文档",
+      "status": "failed",
+      "result": null,
+      "error": "未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+      "started_at": 1772485848.684472,
+      "completed_at": 1772485855.139706
+    },
+    {
+      "step_index": 2,
+      "expert_type": "coder",
+      "description": "使用文件读取工具加载 README.md 内容到上下文",
+      "output_name": "README.md 原始文本内容",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 3,
+      "expert_type": "researcher",
+      "description": "识别文本中的标题、列表和代码块，归纳核心语义",
+      "output_name": "核心信息点列表",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 4,
+      "expert_type": "writer",
+      "description": "依据结构框架将核心语义转化为连贯的总结文本",
+      "output_name": "总结草稿",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 5,
+      "expert_type": "reviewer",
+      "description": "校验总结文本是否遗漏关键信息或存在幻觉",
+      "output_name": "最终审核通过的总结报告",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    }
+  ]
+}

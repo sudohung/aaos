@@ -1,0 +1,22 @@
+{
+  "task_id": "task_f0a8f3b9be6d",
+  "description": "列出 core 目录所有.py 文件",
+  "status": "failed",
+  "created_at": 1772471434.877486,
+  "completed_at": null,
+  "result": null,
+  "error": "步骤 1 失败：未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "列出 core 目录所有.py 文件",
+      "output_name": "result.md",
+      "status": "failed",
+      "result": null,
+      "error": "未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+      "started_at": 1772471477.732409,
+      "completed_at": 1772471484.216305
+    }
+  ]
+}

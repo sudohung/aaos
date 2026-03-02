@@ -1,0 +1,12 @@
+# 步骤 1
+
+**任务**: 执行 uptime 命令获取系统运行时间信息
+
+**状态**: completed
+
+**结果**:
+
+stdout:  00:41:39 up 5 days, 21:12,  1 user,  load average: 0.04, 0.17, 0.36
+
+stderr: 
+code: 0

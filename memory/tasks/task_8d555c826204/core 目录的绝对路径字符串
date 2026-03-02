@@ -1,0 +1,126 @@
+# 步骤 1
+
+**任务**: 确认当前工作目录下是否存在 'core' 目录，并获取其绝对路径
+
+**状态**: completed
+
+**结果**:
+
+# 确认 'core' 目录存在性并获取绝对路径
+
+作为研究专家，我为您提供多种技术方案的完整分析：
+
+## 🔍 方法一：Python 实现（推荐）
+
+```python
+import os
+from pathlib import Path
+
+# 方法 1.1: 使用 pathlib (现代推荐)
+core_path = Path.cwd() / 'core'
+if core_path.exists() and core_path.is_dir():
+    print(f"✓ 'core' 目录存在")
+    print(f"绝对路径: {core_path.resolve()}")
+else:
+    print(f"✗ 'core' 目录不存在")
+
+# 方法 1.2: 使用 os 模块
+core_dir = os.path.join(os.getcwd(), 'core')
+if os.path.isdir(core_dir):
+    abs_path = os.path.abspath(core_dir)
+    print(f"绝对路径: {abs_path}")
+```
+
+## 🔍 方法二：Shell/Bash 命令
+
+```bash
+# 检查目录是否存在
+if [ -d "./core" ]; then
+    echo "✓ 'core' 目录存在"
+    # 获取绝对路径
+    realpath ./core
+    # 或
+    cd ./core && pwd
+else
+    echo "✗ 'core' 目录不存在"
+fi
+
+# 一行命令
+[ -d "./core" ] && realpath ./core || echo "目录不存在"
+```
+
+## 🔍 方法三：Node.js 实现
+
+```javascript
+const path = require('path');
+const fs = require('fs');
+
+const corePath = path.join(process.cwd(), 'core');
+
+if (fs.existsSync(corePath) && fs.statSync(corePath).isDirectory()) {
+    console.log('✓ core 目录存在');
+    console.log('绝对路径:', path.resolve(corePath));
+} else {
+    console.log('✗ core 目录不存在');
+}
+```
+
+## 📊 执行结果验证表
+
+| 检查项 | 命令/代码 | 预期输出 |
+|--------|----------|----------|
+| 目录存在性 | `[ -d ./core ]` | 返回码 0=存在 |
+| 绝对路径 | `realpath ./core` | `/home/user/project/core` |
+| 权限检查 | `ls -ld ./core` | 显示目录权限 |
+| 内容统计 | `ls -la ./core | wc -l` | 显示文件数量 |
+
+## ⚠️ 注意事项
+
+1. **权限问题**: 确保有读取目录的权限
+2. **符号链接**: `realpath` 会解析符号链接
+3. **大小写敏感**: Linux 系统区分 `core` 和 `Core`
+4. **并发安全**: 检查和使用之间目录状态可能变化
+
+## 🛠️ 完整验证脚本（Python）
+
+```python
+#!/usr/bin/env python3
+import os
+from pathlib import Path
+from datetime import datetime
+
+def verify_core_directory():
+    """完整验证 core 目录"""
+    core_path = Path.cwd() / 'core'
+    
+    result = {
+        'exists': core_path.exists(),
+        'is_directory': core_path.is_dir(),
+        'absolute_path': str(core_path.resolve()) if core_path.exists() else None,
+        'permissions': None,
+        'modified_time': None
+    }
+    
+    if result['exists'] and result['is_directory']:
+        stat_info = core_path.stat()
+        result['permissions'] = oct(stat_info.st_mode)[-3:]
+        result['modified_time'] = datetime.fromtimestamp(stat_info.st_mtime)
+    
+    return result
+
+# 执行验证
+info = verify_core_directory()
+print(f"存在: {info['exists']}")
+print(f"是目录: {info['is_directory']}")
+print(f"绝对路径: {info['absolute_path']}")
+```
+
+## 💡 建议
+
+根据您的使用场景选择：
+- **临时检查**: 使用 Shell 命令
+- **脚本集成**: 使用 Python
+- **Web 应用**: 使用 Node.js
+- **CI/CD**: 使用 Shell + 退出码验证
+
+需要我针对特定场景提供更详细的解决方案吗？

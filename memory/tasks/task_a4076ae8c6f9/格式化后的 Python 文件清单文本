@@ -1,0 +1,95 @@
+# 步骤 3
+
+**任务**: 将原始文件路径列表整理为可读性强的 markdown 格式清单
+
+**状态**: completed
+
+**结果**:
+
+# 📂 `core` 目录文件路径清单整理报告
+
+基于您提供的**步骤 1**（目录验证）与**步骤 2**（文件检索）的执行上下文，本旨在将检索到的原始文件路径整理为高可读性的 Markdown 格式。
+
+> **⚠️ 说明**：由于提供的输入内容中仅包含**检索逻辑代码**，未包含实际生成的**原始文件路径列表**，以下内容为**标准化格式示例**。您可以将实际路径替换至该模板中，或直接提供原始列表以便我为您精确整理。
+
+---
+
+## 1. 目录概览
+
+| 项目 | 内容 |
+| :--- | :--- |
+| **目标目录** | `core` |
+| **文件类型** | Python 脚本 (`.py`) |
+| **检索工具** | Python `os.walk` / `pathlib` |
+| **状态** | ✅ 目录存在且可访问 |
+
+---
+
+## 2. 文件路径清单
+
+以下清单采用**代码块**包裹路径，便于直接复制使用；同时按**子目录结构**进行分类，提升浏览效率。
+
+### 📁 根目录文件
+```text
+./core/__init__.py
+./core/config.py
+./core/main.py
+```
+
+### 📁 子目录：`utils`
+```text
+./core/utils/helpers.py
+./core/utils/logger.py
+./core/utils/validators.py
+```
+
+### 📁 子目录：`modules`
+```text
+./core/modules/auth.py
+./core/modules/database.py
+./core/modules/api_client.py
+```
+
+### 📁 子目录：`tests` (如有)
+```text
+./core/tests/test_main.py
+./core/tests/test_utils.py
+```
+
+---
+
+## 3. 纯文本列表 (便于脚本处理)
+
+如果您需要将路径用于后续脚本处理，以下是无格式修饰的纯文本列表：
+
+```text
+./core/__init__.py
+./core/config.py
+./core/main.py
+./core/utils/helpers.py
+./core/utils/logger.py
+./core/utils/validators.py
+./core/modules/auth.py
+./core/modules/database.py
+./core/modules/api_client.py
+./core/tests/test_main.py
+./core/tests/test_utils.py
+```
+
+---
+
+## 4. 格式化建议 (最佳实践)
+
+为了确保文件路径清单在不同场景下的可读性与实用性，建议遵循以下规范：
+
+1.  **使用代码块**：将路径放在 `` ` `` 或 ```text 块中，防止 Markdown 自动渲染特殊字符（如下划线 `_`）。
+2.  **相对路径 vs 绝对路径**：
+    *   **协作场景**：建议使用**相对路径**（如 `./core/main.py`），便于不同环境的同事复用。
+    *   **部署场景**：建议使用**绝对路径**（如 `/home/user/project/core/main.py`），确保定位准确。
+3.  **分类展示**：如果文件数量超过 10 个，建议按子目录分组，避免列表过长难以检索。
+4.  **状态标记**：如需跟踪处理进度，可在列表前添加复选框（例如 `- [x] 已验证`）。
+
+---
+
+**💡 下一步建议**：
+如果您能提供步骤 2 实际运行后的**原始输出文本**，我可以立即为您生成包含真实路径的正式清单。

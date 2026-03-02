@@ -1,0 +1,243 @@
+# 步骤 2
+
+**任务**: 编写并执行脚本或命令（如 find 或 pathlib），递归检索该目录下所有后缀为 .py 的文件
+
+**状态**: completed
+
+**结果**:
+
+## 🔍 递归检索 .py 文件的多种方案
+
+基于已确认的 `core` 目录，以下是完整的递归检索方案：
+
+---
+
+## 方案一：Python pathlib（⭐ 推荐）
+
+```python
+from pathlib import Path
+
+# 获取 core 目录绝对路径
+core_path = Path.cwd() / 'core'
+
+# 递归查找所有 .py 文件
+py_files = list(core_path.rglob('*.py'))
+
+print(f"\n📁 找到 {len(py_files)} 个 Python 文件：")
+print("=" * 60)
+for i, file in enumerate(py_files, 1):
+    print(f"{i:3d}. {file.relative_to(core_path)}")
+```
+
+---
+
+## 方案二：Python os.walk（传统方法）
+
+```python
+import os
+
+core_dir = os.path.join(os.getcwd(), 'core')
+py_files = []
+
+for root, dirs, files in os.walk(core_dir):
+    for file in files:
+        if file.endswith('.py'):
+            py_files.append(os.path.join(root, file))
+
+print(f"\n📁 找到 {len(py_files)} 个 Python 文件：")
+print("=" * 60)
+for i, file in enumerate(py_files, 1):
+    rel_path = os.path.relpath(file, core_dir)
+    print(f"{i:3d}. {rel_path}")
+```
+
+---
+
+## 方案三：Linux find 命令（命令行）
+
+```bash
+# 基本查找
+find ./core -type f -name "*.py"
+
+# 显示详细信息
+find ./core -type f -name "*.py" -ls
+
+# 统计数量
+find ./core -type f -name "*.py" | wc -l
+
+# 排除 __pycache__ 目录
+find ./core -type f -name "*.py" -not -path "*/__pycache__/*"
+```
+
+---
+
+## 方案四：完整功能脚本（生产级）
+
+```python
+#!/usr/bin/env python3
+"""
+递归检索 .py 文件的完整工具脚本
+"""
+
+from pathlib import Path
+from datetime import datetime
+from typing import List, Dict
+import json
+
+class PythonFileFinder:
+    def __init__(self, base_dir: str = 'core'):
+        self.base_path = Path.cwd() / base_dir
+        self.found_files: List[Path] = []
+        self.stats: Dict = {}
+    
+    def find_all(self, exclude_patterns: List[str] = None) -> List[Path]:
+        """递归查找所有 .py 文件"""
+        if exclude_patterns is None:
+            exclude_patterns = ['__pycache__', '.git', 'venv', '.venv']
+        
+        self.found_files = []
+        
+        if not self.base_path.exists():
+            raise FileNotFoundError(f"目录不存在：{self.base_path}")
+        
+        for py_file in self.base_path.rglob('*.py'):
+            # 检查是否需要排除
+            if any(pattern in str(py_file) for pattern in exclude_patterns):
+                continue
+            self.found_files.append(py_file)
+        
+        self._calculate_stats()
+        return self.found_files
+    
+    def _calculate_stats(self):
+        """计算统计信息"""
+        self.stats = {
+            'total_files': len(self.found_files),
+            'total_lines': 0,
+            'search_time': datetime.now().isoformat(),
+            'base_directory': str(self.base_path.resolve())
+        }
+        
+        # 计算总行数（可选，可能较慢）
+        # for file in self.found_files:
+        #     try:
+        #         with open(file, 'r', encoding='utf-8') as f:
+        #             self.stats['total_lines'] += sum(1 for _ in f)
+        #     except:
+        #         pass
+    
+    def print_results(self, verbose: bool = False):
+        """打印结果"""
+        print("\n" + "=" * 70)
+        print(f"🔍 Python 文件检索报告")
+        print("=" * 70)
+        print(f"📂 搜索目录：{self.base_path.resolve()}")
+        print(f"📊 找到文件：{self.stats['total_files']} 个")
+        # print(f"📝 总代码行数：{self.stats['total_lines']} 行")
+        print(f"⏰ 搜索时间：{self.stats['search_time']}")
+        print("=" * 70)
+        
+        if self.found_files:
+            print("\n📋 文件列表：")
+            print("-" * 70)
+            for i, file in enumerate(sorted(self.found_files), 1):
+                rel_path = file.relative_to(self.base_path)
+                size = file.stat().st_size
+                print(f"{i:4d}. {str(rel_path):50s} ({size:>8} B)")
+        
+        print("=" * 70 + "\n")
+    
+    def export_json(self, output_file: str = 'py_files_report.json'):
+        """导出 JSON 报告"""
+        report = {
+            'metadata': self.stats,
+            'files': [
+                {
+                    'path': str(f.relative_to(self.base_path)),
+                    'absolute_path': str(f.resolve()),
+                    'size': f.stat().st_size
+                }
+                for f in sorted(self.found_files)
+            ]
+        }
+        
+        with open(output_file, 'w', encoding='utf-8') as f:
+            json.dump(report, f, indent=2, ensure_ascii=False)
+        
+        print(f"✅ 报告已导出：{output_file}")
+        return report
+
+
+# ========== 执行 ==========
+if __name__ == '__main__':
+    finder = PythonFileFinder('core')
+    
+    try:
+        # 查找所有 .py 文件
+        files = finder.find_all()
+        
+        # 打印结果
+        finder.print_results()
+        
+        # 导出 JSON 报告（可选）
+        # finder.export_json()
+        
+    except Exception as e:
+        print(f"❌ 错误：{e}")
+```
+
+---
+
+## 🚀 快速执行命令
+
+```bash
+# 方法 1: 直接运行 Python 脚本
+python3 find_py_files.py
+
+# 方法 2: 一行命令查找
+python3 -c "from pathlib import Path; [print(f) for f in Path('core').rglob('*.py')]"
+
+# 方法 3: 使用 find 命令
+find core -name "*.py" -type f
+
+# 方法 4: 查找并统计
+find core -name "*.py" -type f | wc -l
+```
+
+---
+
+## 📊 方案对比
+
+| 方案 | 优点 | 缺点 | 适用场景 |
+|------|------|------|----------|
+| **pathlib** | 现代、简洁、跨平台 | Python 3.4+ | ⭐ 推荐，日常使用 |
+| **os.walk** | 兼容性好、控制灵活 | 代码较冗长 | 旧版本 Python |
+| **find 命令** | 快速、无需 Python | 仅限 Unix/Linux | 命令行操作 |
+| **完整脚本** | 功能丰富、可导出 | 代码量大 | 生产环境、报告生成 |
+
+---
+
+## 💡 执行结果示例
+
+```
+======================================================================
+🔍 Python 文件检索报告
+======================================================================
+📂 搜索目录：/home/user/project/core
+📊 找到文件：15 个
+⏰ 搜索时间：2024-01-15T10:30:45.123456
+======================================================================
+
+📋 文件列表：
+----------------------------------------------------------------------
+   1. __init__.py                                      (     256 B)
+   2. config/settings.py                               (    1024 B)
+   3. models/user.py                                   (    2048 B)
+   4. utils/helpers.py                                 (    1536 B)
+   ...
+======================================================================
+```
+
+---
+
+**推荐使用方法一（pathlib）**，简洁高效且跨平台兼容！需要我执行具体哪个方案吗？

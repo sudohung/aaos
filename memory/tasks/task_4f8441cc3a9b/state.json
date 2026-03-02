@@ -1,0 +1,10 @@
+{
+  "task_id": "task_4f8441cc3a9b",
+  "description": "读取 README.md 并总结",
+  "status": "pending",
+  "created_at": 1772480104.824783,
+  "completed_at": null,
+  "result": null,
+  "error": null,
+  "steps": []
+}

@@ -1,0 +1,55 @@
+{
+  "task_id": "task_fcb78aa1a021",
+  "description": "读取 README.md 并总结",
+  "status": "failed",
+  "created_at": 1772484905.41767,
+  "completed_at": null,
+  "result": null,
+  "error": "步骤 1 失败：未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "读取 README.md 文件的全部内容",
+      "output_name": "README.md 的原始文本内容",
+      "status": "failed",
+      "result": null,
+      "error": "未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+      "started_at": 1772484950.387788,
+      "completed_at": 1772484956.878406
+    },
+    {
+      "step_index": 2,
+      "expert_type": "researcher",
+      "description": "分析文本结构并提取关键信息（如项目简介、安装方法、使用示例）",
+      "output_name": "包含关键信息点的结构化列表",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 3,
+      "expert_type": "writer",
+      "description": "基于提取的关键信息撰写连贯的总结文档",
+      "output_name": "总结草稿",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 4,
+      "expert_type": "reviewer",
+      "description": "核对总结草稿与原文的一致性并修正错误",
+      "output_name": "最终确认的 README 总结",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    }
+  ]
+}

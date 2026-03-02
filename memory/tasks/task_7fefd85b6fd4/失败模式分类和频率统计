@@ -1,0 +1,47 @@
+# 步骤 9
+
+**任务**: 分析测试失败模式，识别高频失败类型
+
+**状态**: completed
+
+**结果**:
+
+tests/test_e2e.py
+tests/test_context.py
+tests/test_comprehensive.py
+tests/test_cleanup.py
+tests/test_concurrent.py
+tests/test_all.py
+tests/test_autogen_runtime.py
+tests/check_api.py
+ARCHITECTURE.md
+test_all_api_configs.py
+test_agent.py
+docs
+runtimes
+test_simple.py
+uptime_report.md
+test_full.py
+test_openai_compat.py
+scripts
+main_simple.py
+review-request.md
+core
+experts
+LESSONS.md
+config
+.git
+main.py
+backups
+requirements.txt
+prompts
+test_sync.py
+README.md
+QUICKSTART.md
+cleanup_script.py
+.bus
+opencode-review.md
+memory
+task_steps.json
+multi-agent-system
+tests

@@ -1,0 +1,22 @@
+{
+  "task_id": "task_96855c162580",
+  "description": "执行 uptime 命令",
+  "status": "failed",
+  "created_at": 1772473205.838839,
+  "completed_at": null,
+  "result": null,
+  "error": "步骤 1 失败：未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "执行 uptime 命令",
+      "output_name": "result.md",
+      "status": "failed",
+      "result": null,
+      "error": "未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+      "started_at": 1772473277.21958,
+      "completed_at": 1772473283.724433
+    }
+  ]
+}

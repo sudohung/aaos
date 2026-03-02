@@ -1,0 +1,66 @@
+{
+  "task_id": "task_9206ed82a56c",
+  "description": "读取 README.md 并总结",
+  "status": "failed",
+  "created_at": 1772479203.839847,
+  "completed_at": null,
+  "result": null,
+  "error": "步骤 1 失败：未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "定位并读取 README.md 文件的完整文本内容",
+      "output_name": "原始 Markdown 文本内容",
+      "status": "failed",
+      "result": null,
+      "error": "未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+      "started_at": 1772479224.595008,
+      "completed_at": 1772479231.053751
+    },
+    {
+      "step_index": 2,
+      "expert_type": "researcher",
+      "description": "分析文本结构并识别主要章节（如项目描述、安装步骤、使用说明等）",
+      "output_name": "结构化章节大纲",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 3,
+      "expert_type": "researcher",
+      "description": "提取关键信息点（核心功能、依赖项、快速开始指南等）",
+      "output_name": "关键点列表（含优先级标注）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 4,
+      "expert_type": "writer",
+      "description": "基于关键点列表撰写连贯的总结段落",
+      "output_name": "总结草稿（含章节引用标记）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 5,
+      "expert_type": "reviewer",
+      "description": "验证总结内容准确性并优化表述逻辑",
+      "output_name": "最终审核版总结文档",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    }
+  ]
+}

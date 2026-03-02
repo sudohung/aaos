@@ -1,0 +1,46 @@
+# 步骤 6
+
+**任务**: 分析代码复杂度，识别复杂度最高的文件
+
+**状态**: completed
+
+**结果**:
+
+stdout: ./test_all_api_configs.py
+./test_agent.py
+./test_simple.py
+./test_full.py
+./test_openai_compat.py
+./scripts/auto_test.py
+./main_simple.py
+./core/dynamic_factory.py
+./core/runtime_abstraction.py
+./core/collaboration.py
+./core/orchestrator_v1_backup.py
+./core/memory.py
+./core/logger_v2.py
+./core/exceptions.py
+./core/metrics.py
+./core/agent.py
+./core/self_correction.py
+./core/autogen_integration.py
+./core/context_manager.py
+./core/logger.py
+./core/backup.py
+./core/orchestrator.py
+./core/config_validator.py
+./main.py
+./test_sync.py
+./cleanup_script.py
+./memory/test-logs/dynamic_script.py
+./tests/test_e2e.py
+./tests/test_context.py
+./tests/test_comprehensive.py
+./tests/test_cleanup.py
+./tests/test_concurrent.py
+./tests/test_all.py
+./tests/test_autogen_runtime.py
+./tests/check_api.py
+
+stderr: 
+code: 0

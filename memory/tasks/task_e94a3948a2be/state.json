@@ -1,0 +1,55 @@
+{
+  "task_id": "task_e94a3948a2be",
+  "description": "读取 README.md 并总结",
+  "status": "running",
+  "created_at": 1772487904.161124,
+  "completed_at": null,
+  "result": null,
+  "error": null,
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "读取 README.md 文件的全部文本内容",
+      "output_name": "README.md 的原始文本内容字符串",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 2,
+      "expert_type": "researcher",
+      "description": "分析文本结构，提取项目名称、核心功能、安装方法和使用示例等关键信息",
+      "output_name": "包含关键信息的结构化列表",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 3,
+      "expert_type": "writer",
+      "description": "基于关键信息列表撰写简洁清晰的总结文档",
+      "output_name": "README 总结草稿",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 4,
+      "expert_type": "reviewer",
+      "description": "核对总结草稿与原始内容的一致性，修正错误或遗漏",
+      "output_name": "最终确认的 README 总结文档",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    }
+  ]
+}

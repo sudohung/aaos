@@ -1,0 +1,129 @@
+# 步骤 1
+
+**任务**: 使用 Python 读取本地 README.md 文件内容
+
+**状态**: completed
+
+**结果**:
+
+下面是使用 Python 读取本地 README.md 文件内容的几种高质量方法，涵盖基本读取、错误处理、编码支持、逐行读取以及封装为函数和类的最佳实践。
+
+## 方法一：基础读取（推荐）
+
+```python
+with open('README.md', 'r', encoding='utf-8') as file:
+    content = file.read()
+    print(content)
+```
+
+- 使用 `with` 自动管理文件关闭
+- 指定 `utf-8` 编码，避免中文乱码
+
+## 方法二：带错误处理的读取
+
+```python
+def read_readme(filepath='README.md'):
+    try:
+        with open(filepath, 'r', encoding='utf-8') as file:
+            return file.read()
+    except FileNotFoundError:
+        print(f"错误：文件 '{filepath}' 不存在")
+    except PermissionError:
+        print(f"错误：没有权限读取 '{filepath}'")
+    except UnicodeDecodeError:
+        print(f"错误：文件编码问题，尝试其他编码")
+    except Exception as e:
+        print(f"错误：{type(e).__name__} - {e}")
+    return None
+
+content = read_readme()
+if content:
+    print(content)
+```
+
+## 方法三：逐行读取（适合大文件）
+
+```python
+def read_readme_lines(filepath='README.md'):
+    try:
+        with open(filepath, 'r', encoding='utf-8') as file:
+            for line in file:
+                print(line, end='')
+    except Exception as e:
+        print(f"读取失败：{e}")
+
+read_readme_lines()
+```
+
+## 方法四：自动检测编码（增强兼容性）
+
+```python
+import chardet
+
+def read_with_auto_encoding(filepath='README.md'):
+    with open(filepath, 'rb') as f:
+        result = chardet.detect(f.read())
+        encoding = result['encoding']
+    
+    with open(filepath, 'r', encoding=encoding) as f:
+        return f.read()
+
+# 使用示例
+# content = read_with_auto_encoding()
+```
+
+> 注意：需安装 `chardet` 库：`pip install chardet`
+
+## 方法五：封装为类（适合大型项目）
+
+```python
+from pathlib import Path
+from typing import Optional
+
+class ReadmeReader:
+    def __init__(self, filepath: str = 'README.md'):
+        self.filepath = Path(filepath)
+    
+    def read(self, encoding: str = 'utf-8') -> Optional[str]:
+        if not self.filepath.exists():
+            print(f"文件不存在：{self.filepath}")
+            return None
+        try:
+            return self.filepath.read_text(encoding=encoding)
+        except Exception as e:
+            print(f"读取失败：{e}")
+            return None
+    
+    def read_lines(self, encoding: str = 'utf-8') -> Optional[list]:
+        if not self.filepath.exists():
+            return None
+        try:
+            return self.filepath.read_text(encoding=encoding).splitlines()
+        except Exception as e:
+            print(f"读取失败：{e}")
+            return None
+
+# 使用示例
+reader = ReadmeReader()
+content = reader.read()
+if content:
+    print(content)
+```
+
+## 最佳实践建议
+
+- ✅ 始终使用 `with` 语句管理文件
+- ✅ 明确指定编码（推荐 `utf-8`）
+- ✅ 添加异常处理提升健壮性
+- ✅ 使用 `pathlib` 提高路径处理可读性
+- ✅ 大文件使用逐行读取节省内存
+
+## 依赖安装（如使用 chardet）
+
+```bash
+pip install chardet
+```
+
+---
+
+根据你的项目规模和需求，选择合适的方法即可。对于大多数情况，方法一或方法二已足够使用；若需更高灵活性或兼容性，可考虑方法四或五。

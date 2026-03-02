@@ -1,0 +1,22 @@
+{
+  "task_id": "task_d24a4b583081",
+  "description": "执行 uptime 命令",
+  "status": "running",
+  "created_at": 1772469537.852684,
+  "completed_at": null,
+  "result": null,
+  "error": null,
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "执行 uptime 命令",
+      "output_name": "result.md",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    }
+  ]
+}

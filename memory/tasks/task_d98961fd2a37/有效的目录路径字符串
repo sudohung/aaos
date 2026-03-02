@@ -1,0 +1,196 @@
+# 步骤 1
+
+**任务**: 确认 core 目录的绝对路径并验证其存在性
+
+**状态**: completed
+
+**结果**:
+
+# Core 目录路径确认与存在性验证分析
+
+## 一、检查方法
+
+### 1. Linux/Unix 系统
+
+```bash
+# 方法1：查找 core 目录
+find / -type d -name "core" 2>/dev/null
+
+# 方法2：检查常见位置
+ls -la /core 2>/dev/null
+ls -la ~/core 2>/dev/null
+ls -la ./core 2>/dev/null
+
+# 方法3：获取绝对路径
+realpath ./core 2>/dev/null
+readlink -f ./core 2>/dev/null
+
+# 方法4：验证存在性
+if [ -d "/path/to/core" ]; then
+    echo "目录存在"
+    stat /path/to/core
+else
+    echo "目录不存在"
+fi
+```
+
+### 2. Windows 系统
+
+```powershell
+# PowerShell 方法
+Get-ChildItem -Path "C:\" -Filter "core" -Directory -Recurse -ErrorAction SilentlyContinue
+
+# 检查特定路径
+Test-Path "C:\core"
+Resolve-Path ".\core"
+
+# CMD 方法
+dir /s /b core
+cd /d .\core && cd
+```
+
+### 3. Python 跨平台验证
+
+```python
+import os
+from pathlib import Path
+
+def verify_core_directory():
+    """验证 core 目录"""
+    
+    # 可能的路径
+    possible_paths = [
+        './core',
+        '../core',
+        '/core',
+        os.path.expanduser('~/core'),
+        os.path.abspath('core')
+    ]
+    
+    results = []
+    
+    for path in possible_paths:
+        abs_path = os.path.abspath(path)
+        exists = os.path.isdir(abs_path)
+        
+        results.append({
+            'path': abs_path,
+            'exists': exists,
+            'permissions': os.access(abs_path, os.R_OK) if exists else None
+        })
+    
+    return results
+
+# 执行验证
+verification = verify_core_directory()
+for item in verification:
+    if item['exists']:
+        print(f"✓ 找到: {item['path']}")
+        print(f"  可读: {item['permissions']}")
+```
+
+## 二、验证检查清单
+
+| 检查项 | 命令/方法 | 预期结果 |
+|--------|----------|----------|
+| 路径存在性 | `test -d <path>` | 返回 0 |
+| 绝对路径 | `realpath <path>` | 完整路径 |
+| 读权限 | `test -r <path>` | 返回 0 |
+| 写权限 | `test -w <path>` | 返回 0 |
+| 执行权限 | `test -x <path>` | 返回 0 |
+| 所有者 | `ls -ld <path>` | 用户信息 |
+| 内容检查 | `ls -la <path>` | 目录内容 |
+
+## 三、完整验证脚本
+
+```bash
+#!/bin/bash
+
+verify_core_directory() {
+    local target_path="${1:-./core}"
+    
+    echo "=== Core 目录验证报告 ==="
+    echo "目标路径: $target_path"
+    echo ""
+    
+    # 获取绝对路径
+    if [ -d "$target_path" ]; then
+        abs_path=$(realpath "$target_path" 2>/dev/null || readlink -f "$target_path")
+        echo "✓ 绝对路径: $abs_path"
+        
+        # 权限检查
+        echo ""
+        echo "权限信息:"
+        ls -ld "$abs_path"
+        
+        # 内容统计
+        echo ""
+        echo "目录内容统计:"
+        echo "  文件数: $(find "$abs_path" -type f | wc -l)"
+        echo "  子目录数: $(find "$abs_path" -type d | wc -l)"
+        echo "  总大小: $(du -sh "$abs_path" | cut -f1)"
+        
+        return 0
+    else
+        echo "✗ 目录不存在: $target_path"
+        echo ""
+        echo "建议操作:"
+        echo "  1. 检查路径拼写"
+        echo "  2. 确认当前工作目录"
+        echo "  3. 创建目录: mkdir -p $target_path"
+        return 1
+    fi
+}
+
+# 执行验证
+verify_core_directory "$@"
+```
+
+## 四、常见问题排查
+
+```bash
+# 1. 确认当前工作目录
+pwd
+
+# 2. 查找所有 core 相关目录
+find . -name "*core*" -type d 2>/dev/null
+
+# 3. 检查符号链接
+ls -la | grep core
+
+# 4. 权限问题排查
+sudo ls -la /core 2>/dev/null
+
+# 5. 挂载点检查
+mount | grep core
+df -h | grep core
+```
+
+## 五、输出示例
+
+```
+=== Core 目录验证报告 ===
+目标路径: ./core
+
+✓ 绝对路径: /home/user/project/core
+
+权限信息:
+drwxr-xr-x 5 user user 4096 Dec 20 10:30 /home/user/project/core
+
+目录内容统计:
+  文件数: 23
+  子目录数: 5
+  总大小: 15M
+
+验证状态: PASSED ✓
+```
+
+## 六、建议
+
+1. **优先使用绝对路径** 避免相对路径歧义
+2. **权限验证** 确保有足够访问权限
+3. **日志记录** 保存验证结果供审计
+4. **自动化检查** 集成到 CI/CD 流程
+5. **异常处理** 处理路径不存在的情况
+
+请根据您的具体环境选择相应方法，如需针对特定场景的深入分析，请提供更多上下文信息。

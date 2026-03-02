@@ -1,0 +1,66 @@
+{
+  "task_id": "task_35d3ebf96f67",
+  "description": "读取 README.md 并总结",
+  "status": "failed",
+  "created_at": 1772481906.522708,
+  "completed_at": null,
+  "result": null,
+  "error": "步骤 1 失败：未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "定位项目根目录中的 README.md 文件路径",
+      "output_name": "README.md 的绝对/相对文件路径",
+      "status": "failed",
+      "result": null,
+      "error": "未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+      "started_at": 1772481916.954179,
+      "completed_at": 1772481923.434468
+    },
+    {
+      "step_index": 2,
+      "expert_type": "coder",
+      "description": "使用文本读取工具加载 README.md 文件内容",
+      "output_name": "完整的 README.md 原始文本内容",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 3,
+      "expert_type": "researcher",
+      "description": "分析文档结构并提取关键信息模块（如项目描述、安装步骤、使用方法等）",
+      "output_name": "结构化信息清单（包含标题/段落/代码块分类）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 4,
+      "expert_type": "writer",
+      "description": "基于提取的信息编写简洁摘要（保留核心功能、依赖项和快速开始指南）",
+      "output_name": "300 字以内的 Markdown 格式总结文档",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 5,
+      "expert_type": "reviewer",
+      "description": "验证总结内容是否覆盖原始文档关键信息且无事实错误",
+      "output_name": "审核报告（含修改建议或确认通过标记）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    }
+  ]
+}

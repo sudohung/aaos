@@ -1,0 +1,189 @@
+# 步骤 1
+
+**任务**: 使用 Python 脚本读取 README.md 文件内容
+
+**状态**: completed
+
+**结果**:
+
+以下是使用 Python 读取 README.md 文件内容的高质量代码示例，涵盖从基础到进阶的多种实现方式，并遵循最佳实践，包括错误处理、编码支持、路径兼容性和可扩展性。
+
+---
+
+## ✅ 方案一：基础版本（适用于大多数场景）
+
+```python
+def read_readme(filepath='README.md', encoding='utf-8'):
+    """
+    读取 README.md 文件内容
+
+    参数:
+        filepath: 文件路径，默认为 README.md
+        encoding: 文件编码，默认为 utf-8
+
+    返回:
+        文件内容字符串，若出错则返回 None
+    """
+    try:
+        with open(filepath, 'r', encoding=encoding) as f:
+            return f.read()
+    except FileNotFoundError:
+        print(f"错误：文件 '{filepath}' 不存在")
+    except UnicodeDecodeError:
+        print(f"错误：无法使用 '{encoding}' 编码读取文件")
+    except Exception as e:
+        print(f"发生未知错误：{e}")
+    return None
+
+# 示例用法
+if __name__ == '__main__':
+    content = read_readme()
+    if content:
+        print(content[:500])  # 打印前 500 个字符
+```
+
+---
+
+## 🔁 方案二：支持多种编码的健壮版本
+
+```python
+def read_readme_robust(filepath='README.md'):
+    """
+    尝试多种编码读取 README.md 文件
+    """
+    encodings = ['utf-8', 'utf-8-sig', 'gbk', 'latin-1']
+    for enc in encodings:
+        try:
+            with open(filepath, 'r', encoding=enc) as f:
+                print(f"使用编码 '{enc}' 成功读取文件")
+                return f.read()
+        except (UnicodeDecodeError, FileNotFoundError):
+            continue
+    print("所有编码尝试失败")
+    return None
+```
+
+---
+
+## 🧩 方案三：面向对象版本（适合扩展）
+
+```python
+from pathlib import Path
+from typing import Optional
+
+class ReadmeReader:
+    def __init__(self, filepath: str = 'README.md'):
+        self.filepath = Path(filepath)
+
+    def read(self, encoding: str = 'utf-8') -> Optional[str]:
+        if not self.filepath.exists():
+            print(f"文件不存在：{self.filepath}")
+            return None
+        if not self.filepath.is_file():
+            print(f"路径不是文件：{self.filepath}")
+            return None
+        try:
+            return self.filepath.read_text(encoding=encoding)
+        except UnicodeDecodeError:
+            print(f"编码错误：{encoding}")
+            return None
+        except Exception as e:
+            print(f"读取失败：{e}")
+            return None
+
+    def read_lines(self, encoding: str = 'utf-8') -> Optional[list]:
+        content = self.read(encoding)
+        return content.splitlines() if content else None
+
+    def get_stats(self, encoding: str = 'utf-8') -> Optional[dict]:
+        content = self.read(encoding)
+        if not content:
+            return None
+        lines = content.splitlines()
+        return {
+            'file': str(self.filepath),
+            'size': self.filepath.stat().st_size,
+            'lines': len(lines),
+            'characters': len(content),
+            'words': len(content.split())
+        }
+
+# 示例
+if __name__ == '__main__':
+    reader = ReadmeReader()
+    content = reader.read()
+    if content:
+        print(content[:300])
+    stats = reader.get_stats()
+    if stats:
+        print(f"\n文件统计：{stats}")
+```
+
+---
+
+## 🛠️ 方案四：命令行工具版本（可执行脚本）
+
+```python
+#!/usr/bin/env python3
+import argparse
+import sys
+from pathlib import Path
+
+def main():
+    parser = argparse.ArgumentParser(description='读取 README.md 文件内容')
+    parser.add_argument('file', nargs='?', default='README.md', help='文件路径')
+    parser.add_argument('-e', '--encoding', default='utf-8', help='文件编码')
+    parser.add_argument('-l', '--lines', action='store_true', help='显示行号')
+    parser.add_argument('-n', '--line-count', type=int, help='仅显示前 N 行')
+    parser.add_argument('-s', '--stats', action='store_true', help='显示文件统计信息')
+
+    args = parser.parse_args()
+    file_path = Path(args.file)
+
+    if not file_path.exists():
+        print(f"错误：文件 '{args.file}' 不存在", file=sys.stderr)
+        sys.exit(1)
+
+    try:
+        content = file_path.read_text(encoding=args.encoding)
+    except Exception as e:
+        print(f"读取失败：{e}", file=sys.stderr)
+        sys.exit(1)
+
+    if args.stats:
+        lines = content.splitlines()
+        print(f"文件：{file_path}")
+        print(f"大小：{file_path.stat().st_size} 字节")
+        print(f"行数：{len(lines)}")
+        print(f"字符数：{len(content)}")
+        print(f"单词数：{len(content.split())}")
+    elif args.line_count:
+        lines = content.splitlines()[:args.line_count]
+        for i, line in enumerate(lines, 1):
+            print(f"{i:4d}: {line}" if args.lines else line)
+    else:
+        if args.lines:
+            for i, line in enumerate(content.splitlines(), 1):
+                print(f"{i:4d}: {line}")
+        else:
+            print(content)
+
+if __name__ == '__main__':
+    main()
+```
+
+---
+
+## 📌 最佳实践建议
+
+1. 使用 `with open()` 或 `Path.read_text()` 自动管理资源。
+2. 明确指定编码，避免平台默认编码差异。
+3. 使用 `pathlib` 提高路径处理的可读性和兼容性。
+4. 添加异常处理，增强健壮性。
+5. 对于大型文件，考虑逐行读取或分块读取。
+6. 若需支持多编码，可尝试多个编码方案。
+7. 可将读取逻辑封装为类或工具函数，便于复用和扩展。
+
+---
+
+根据你的具体需求选择合适的方案。如果只是简单读取，使用方案一即可；如需扩展功能或构建工具，推荐方案三或四。

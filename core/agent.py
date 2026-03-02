@@ -1,180 +1,19 @@
 """
-Agent 运行时模块 - AutoGen 实现
+Agent 运行时模块 - Direct LLM API 实现
 
-使用 AutoGen 原生工具链和 Function Calling
+直接调用阿里云百炼 (DashScope) API
 """
 
 import asyncio
 import json
+import httpx
 from pathlib import Path
 from datetime import datetime
-from typing import Optional, Dict, List, Any, Callable
+from typing import Optional, Dict, List, Any
 from dataclasses import dataclass, field
+import yaml
 import uuid
 
-# AutoGen 导入
-try:
-    from autogen_agentchat.agents import AssistantAgent
-    from autogen_ext.models.openai import OpenAIChatCompletionClient
-    AUTOGEN_AVAILABLE = True
-except ImportError as e:
-    print(f"⚠️ AutoGen 不可用：{e}")
-    AUTOGEN_AVAILABLE = False
-
-
-# ========== 配置 ==========
-
-LLM_CONFIG = {
-    "model": "qwen3.5-plus",
-    "api_key": "sk-sp-de6e887faf1f49acbad120766050fdd9",
-    "base_url": "https://coding.dashscope.aliyuncs.com/v1",
-    "model_info": {
-        "vision": False,
-        "function_calling": True,
-        "json_output": True,
-        "family": "qwen",
-        "structured_output": True
-    }
-}
-
-
-# ========== 工具定义 ==========
-
-class ToolRegistry:
-    """工具注册表"""
-    
-    def __init__(self):
-        self.tools: Dict[str, dict] = {}
-        self.functions: Dict[str, Callable] = {}
-    
-    def register(self, name: str, description: str, func: Callable, parameters: dict):
-        """注册工具"""
-        self.tools[name] = {
-            "type": "function",
-            "function": {
-                "name": name,
-                "description": description,
-                "parameters": parameters
-            }
-        }
-        self.functions[name] = func
-    
-    def get_tools(self) -> list:
-        """获取工具列表"""
-        return list(self.tools.values())
-    
-    def execute(self, name: str, args: dict) -> Any:
-        """执行工具"""
-        if name not in self.functions:
-            return f"工具不存在：{name}"
-        
-        try:
-            return self.functions[name](**args)
-        except Exception as e:
-            return f"执行失败：{e}"
-
-
-# 全局工具注册表
-tool_registry = ToolRegistry()
-
-
-# ========== 内置工具 ==========
-
-def read_file(path: str) -> str:
-    """读取文件内容"""
-    try:
-        with open(path, 'r', encoding='utf-8') as f:
-            return f.read()[:10000]  # 限制大小
-    except Exception as e:
-        return f"读取失败：{e}"
-
-
-def write_file(path: str, content: str) -> str:
-    """写入文件内容"""
-    try:
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write(content)
-        return f"✅ 写入成功：{path}"
-    except Exception as e:
-        return f"写入失败：{e}"
-
-
-def list_files(dir_path: str) -> str:
-    """列出目录中的文件"""
-    try:
-        files = list(Path(dir_path).glob("*"))
-        return "\n".join([str(f) for f in files[:50]])
-    except Exception as e:
-        return f"列出失败：{e}"
-
-
-def exec_command(command: str) -> str:
-    """执行 shell 命令"""
-    import subprocess
-    try:
-        result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=60)
-        return f"stdout: {result.stdout}\nstderr: {result.stderr}\ncode: {result.returncode}"
-    except Exception as e:
-        return f"执行失败：{e}"
-
-
-# 注册内置工具
-tool_registry.register(
-    "read_file",
-    "读取文件内容",
-    read_file,
-    {
-        "type": "object",
-        "properties": {
-            "path": {"type": "string", "description": "文件路径"}
-        },
-        "required": ["path"]
-    }
-)
-
-tool_registry.register(
-    "write_file",
-    "写入文件内容",
-    write_file,
-    {
-        "type": "object",
-        "properties": {
-            "path": {"type": "string", "description": "文件路径"},
-            "content": {"type": "string", "description": "文件内容"}
-        },
-        "required": ["path", "content"]
-    }
-)
-
-tool_registry.register(
-    "list_files",
-    "列出目录中的文件",
-    list_files,
-    {
-        "type": "object",
-        "properties": {
-            "dir_path": {"type": "string", "description": "目录路径"}
-        },
-        "required": ["dir_path"]
-    }
-)
-
-tool_registry.register(
-    "exec_command",
-    "执行 shell 命令",
-    exec_command,
-    {
-        "type": "object",
-        "properties": {
-            "command": {"type": "string", "description": "shell 命令"}
-        },
-        "required": ["command"]
-    }
-)
-
-
-# ========== 数据结构 ==========
 
 @dataclass
 class AgentConfig:
@@ -182,10 +21,13 @@ class AgentConfig:
     id: str
     name: str
     expert_type: str
+    backend: str = "direct"
     model: str = "qwen3.5-plus"
     prompt_file: str = "prompts/researcher.md"
     timeout: int = 120
     max_retries: int = 3
+    api_key: str = ""
+    base_url: str = ""
 
 
 @dataclass
@@ -206,121 +48,292 @@ class ExecutionResult:
     error: Optional[str] = None
     execution_time: float = 0.0
     attempts: int = 1
-    tool_calls: List[Dict] = field(default_factory=list)
 
 
-# ========== 专家 Agent 定义 ==========
-
-EXPERT_PROMPTS = {
-    "planner": "你是任务规划专家。将复杂任务分解为可执行步骤。输出 JSON 格式。",
-    "researcher": "你是研究专家。擅长信息搜索、资料分析、趋势识别。保持客观准确。",
-    "coder": "你是编程专家。擅长编写、审查、调试代码。写出清晰可维护的代码。",
-    "writer": "你是写作专家。擅长文档撰写、内容编辑。保持文字流畅逻辑清晰。",
-    "reviewer": "你是审核专家。擅长质量检查、事实核查。提供建设性反馈。"
-}
-
-
-# ========== AutoGen Agent 实现 ==========
-
-class AutoGenAgent:
-    """AutoGen Agent 实例"""
+class DirectLLMRuntime:
+    """Direct LLM API 实现"""
     
-    def __init__(
-        self,
-        config: AgentConfig,
-        workspace_dir: str = None
-    ):
-        if not AUTOGEN_AVAILABLE:
-            raise RuntimeError("AutoGen 不可用，请先安装：pip install autogen-agentchat autogen-ext")
-        
-        self.config = config
-        self.context = AgentContext(task_id="unknown")
-        self.workspace_dir = Path(workspace_dir) if workspace_dir else Path("/home/hung/.openclaw/workspace")
-        
-        # 初始化 AutoGen 模型客户端
-        self.model_client = OpenAIChatCompletionClient(**LLM_CONFIG)
-        
-        # 创建 Agent（直接注册 Python 函数作为工具）
-        self.agent = AssistantAgent(
-            name=config.expert_type,
-            system_message=EXPERT_PROMPTS.get(config.expert_type, "你是专业助手。"),
-            model_client=self.model_client,
-            tools=[read_file, write_file, list_files, exec_command]
+    @staticmethod
+    def get_info():
+        """获取运行时信息"""
+        from .runtime_abstraction import RuntimeInfo
+        return RuntimeInfo(
+            name="direct",
+            description="直接调用 LLM API",
+            version="1.0.0",
+            capabilities={
+                "tool_calling": False,
+                "streaming": True,
+                "multi_modal": False
+            }
         )
-        
-        print(f"✅ AutoGen Agent 已初始化 ({config.expert_type})")
     
-    async def initialize(self) -> None:
-        """初始化 Agent"""
-        # AutoGen Agent 已在 __init__ 中初始化
-        pass
+    def __init__(self, workspace_dir: str = None):
+        self.workspace_dir = workspace_dir or "/home/hung/.openclaw/workspace"
+        self.config = self._load_llm_config()
+        # 存储 API 配置作为实例变量
+        self.api_key = self.config["llm"]["dashscope"]["api_key"]
+        self.base_url = self.config["llm"]["dashscope"]["base_url"]
+        # 使用 Limits 配置连接池，禁用 HTTP/2 避免兼容性问题
+        limits = httpx.Limits(max_keepalive_connections=5, max_connections=10)
+        self.client = httpx.AsyncClient(timeout=httpx.Timeout(300.0, connect=10.0), limits=limits, http2=False)
+    
+    def _load_llm_config(self) -> Dict:
+        """加载 LLM 配置"""
+        config_file = Path(self.workspace_dir) / "multi-agent-system" / "config" / "llm.yaml"
+        if config_file.exists():
+            try:
+                with open(config_file, 'r', encoding='utf-8') as f:
+                    return yaml.safe_load(f)
+            except Exception as e:
+                print(f"⚠️ 加载配置文件失败：{e}，使用默认配置")
+        
+        # 默认配置
+        return {
+            "llm": {
+                "dashscope": {
+                    "base_url": "https://coding.dashscope.aliyuncs.com/v1",
+                    "api_key": "sk-sp-de6e887faf1f49acbad120766050fdd9",
+                    "models": {
+                        "qwen3.5-plus": "qwen3.5-plus"
+                    }
+                }
+            }
+        }
+    
+    async def initialize(self, config: Dict[str, Any]) -> None:
+        """初始化运行时"""
+        if config:
+            self.api_key = config.get("api_key", self.api_key)
+            self.base_url = config.get("base_url", self.base_url)
     
     async def execute(
         self,
         task: str,
-        context: Optional[AgentContext] = None
+        context: AgentContext = None,
+        config: Dict[str, Any] = None
     ) -> ExecutionResult:
-        """执行任务"""
-        if context:
-            self.context = context
+        """使用 Direct LLM API 执行任务"""
+        # 确保 API 配置已加载
+        api_key = config.get("api_key", self.api_key) if config else self.api_key
+        base_url = config.get("base_url", self.base_url) if config else self.base_url
+        
+        if not api_key:
+            api_key = self.config["llm"]["dashscope"]["api_key"]
+        if not base_url:
+            base_url = self.config["llm"]["dashscope"]["base_url"]
         
         start_time = datetime.now().timestamp()
+        attempt = 0
+        max_retries = config.get("max_retries", 3) if config else 3
+        last_error = None
         
-        try:
-            # 构建完整 prompt
-            context_info = ""
-            if self.context.previous_results:
-                context_info = "\n\n之前步骤的结果：\n"
-                for i, result in enumerate(self.context.previous_results, 1):
-                    context_info += f"\n步骤{i}: {result[:500]}..."
-            
-            full_task = f"""{task}{context_info}
+        while attempt < max_retries:
+            try:
+                prompt = await self._build_prompt(task, context)
+                result = await self._call_llm(prompt, base_url, api_key)
+                
+                execution_time = datetime.now().timestamp() - start_time
+                
+                return ExecutionResult(
+                    success=True,
+                    output=result,
+                    execution_time=execution_time,
+                    attempts=attempt + 1
+                )
+                
+            except Exception as e:
+                last_error = str(e)
+                attempt += 1
+                
+                if attempt < max_retries:
+                    await asyncio.sleep(2 ** attempt)
+        
+        execution_time = datetime.now().timestamp() - start_time
+        
+        return ExecutionResult(
+            success=False,
+            output="",
+            error=last_error,
+            execution_time=execution_time,
+            attempts=attempt
+        )
+    
+    async def _build_prompt(self, task: str, context: AgentContext = None) -> str:
+        """构建完整的 Prompt"""
+        system_prompt = "你是一个专业助手，请专业地完成以下任务。"
+        
+        context_info = ""
+        if context and hasattr(context, 'previous_results') and context.previous_results:
+            context_info = "\n\n之前步骤的结果：\n"
+            for i, result in enumerate(context.previous_results, 1):
+                context_info += f"\n步骤{i}: {result[:500]}..."
+        
+        full_prompt = f"""{system_prompt}
 
-请使用可用工具完成任务。可用工具：
-- read_file(path): 读取文件
-- write_file(path, content): 写入文件
-- list_files(dir_path): 列出目录
-- exec_command(command): 执行命令"""
-            
-            # 使用 AutoGen 执行
-            from autogen_agentchat.messages import TextMessage
-            
-            # 创建任务消息
-            task_msg = TextMessage(content=full_task, source="user")
-            
-            # 执行对话
-            result = await self.agent.run(task=full_task)
-            
-            # 提取输出
-            output = result.messages[-1].content if hasattr(result, 'messages') else str(result)
-            
-            execution_time = datetime.now().timestamp() - start_time
-            
-            return ExecutionResult(
-                success=True,
-                output=output,
-                execution_time=execution_time,
-                attempts=1
+## 当前任务
+{task}
+{context_info}
+
+请输出完整的执行结果："""
+        
+        return full_prompt
+    
+    async def _call_llm(self, prompt: str, base_url: str = None, api_key: str = None) -> str:
+        """调用 LLM API (异步版本)"""
+        # 使用传入的值，如果为空则使用实例变量
+        api_key = api_key or self.api_key
+        base_url = base_url or self.base_url
+        
+        messages = [
+            {"role": "user", "content": prompt}
+        ]
+        
+        payload = {
+            "model": "qwen3.5-plus",
+            "messages": messages,
+            "max_tokens": 8192,
+            "temperature": 0.7
+        }
+        
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        }
+        
+        url = f"{base_url}/chat/completions"
+        
+        # 使用 httpx 异步客户端 (禁用 HTTP/2 避免兼容性问题)
+        async with httpx.AsyncClient(timeout=120.0, http2=False) as client:
+            response = await client.post(
+                url,
+                headers=headers,
+                json=payload
             )
-            
-        except Exception as e:
-            execution_time = datetime.now().timestamp() - start_time
-            
-            return ExecutionResult(
-                success=False,
-                output="",
-                error=str(e),
-                execution_time=execution_time,
-                attempts=1
-            )
+        
+        if response.status_code != 200:
+            raise RuntimeError(f"API 请求失败：{response.status_code} - {response.text[:500]}")
+        
+        data = response.json()
+        output = data["choices"][0]["message"]["content"]
+        
+        return output
     
     async def cleanup(self) -> None:
         """清理资源"""
-        self.agent = None
-        self.model_client = None
+        await self.client.aclose()
+    
+    def supports_tool_calling(self) -> bool:
+        """是否支持工具调用"""
+        return False
 
 
-# ========== 工厂函数 ==========
+# ========== AutoGenAgent 类 (Orchestrator 需要) ==========
+
+class AutoGenAgent:
+    """AutoGen 风格 Agent (兼容 Orchestrator)"""
+    
+    def __init__(self, expert_type: str = "researcher", task_id: str = None, workspace_dir: str = None):
+        self.expert_type = expert_type
+        self.task_id = task_id
+        self.workspace_dir = workspace_dir or "/home/hung/.openclaw/workspace"
+        self.client = None
+        self.api_key = "sk-sp-de6e887faf1f49acbad120766050fdd9"
+        self.base_url = "https://coding.dashscope.aliyuncs.com/v1"
+        self.model = "qwen3.5-plus"
+        
+        self.prompts = {
+            "planner": "你是一个任务规划专家。请将任务分解为可执行的步骤。输出 JSON 格式。",
+            "researcher": "你是一个研究专家。请提供专业的研究分析。",
+            "coder": "你是一个编程专家。请编写高质量的代码。",
+            "writer": "你是一个写作专家。请撰写清晰的文章。",
+            "reviewer": "你是一个审核专家。请提供质量审核和反馈。"
+        }
+    
+    async def initialize(self, config: Dict[str, Any] = None) -> None:
+        """初始化 Agent"""
+        self.client = httpx.AsyncClient(timeout=120.0, http2=False)
+        if config:
+            self.api_key = config.get("api_key", self.api_key)
+            self.base_url = config.get("base_url", self.base_url)
+            self.model = config.get("model", self.model)
+    
+    async def execute(self, task: str, context: AgentContext = None, config: Dict[str, Any] = None) -> ExecutionResult:
+        """执行任务"""
+        start_time = datetime.now().timestamp()
+        max_retries = config.get("max_retries", 3) if config else 3
+        timeout = config.get("timeout", 120) if config else 120
+        
+        system_prompt = self.prompts.get(self.expert_type, "你是一个专业助手。")
+        
+        # 构建上下文信息
+        context_info = ""
+        if context and context.previous_results:
+            context_info = "\n\n之前步骤的结果：\n"
+            for i, result in enumerate(context.previous_results, 1):
+                context_info += f"\n步骤{i}: {result[:500]}..."
+        
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": f"{task}{context_info}"}
+        ]
+        
+        payload = {
+            "model": self.model,
+            "messages": messages,
+            "max_tokens": 8192,
+            "temperature": 0.7
+        }
+        
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json"
+        }
+        
+        last_error = None
+        
+        for attempt in range(max_retries):
+            try:
+                response = await self.client.post(
+                    f"{self.base_url}/chat/completions",
+                    headers=headers,
+                    json=payload,
+                    timeout=timeout
+                )
+                
+                if response.status_code == 200:
+                    data = response.json()
+                    execution_time = datetime.now().timestamp() - start_time
+                    return ExecutionResult(
+                        success=True,
+                        output=data["choices"][0]["message"]["content"],
+                        execution_time=execution_time,
+                        attempts=attempt + 1
+                    )
+                else:
+                    raise RuntimeError(f"API 错误 {response.status_code}")
+                    
+            except Exception as e:
+                last_error = str(e)
+                if attempt < max_retries - 1:
+                    await asyncio.sleep(2 ** attempt)
+        
+        execution_time = datetime.now().timestamp() - start_time
+        return ExecutionResult(
+            success=False,
+            output="",
+            error=last_error,
+            execution_time=execution_time,
+            attempts=max_retries
+        )
+    
+    async def cleanup(self) -> None:
+        """清理资源"""
+        if self.client:
+            await self.client.aclose()
+
+
+# ========== 便捷函数 ==========
 
 def create_agent(
     expert_type: str,
@@ -328,100 +341,86 @@ def create_agent(
     workspace_dir: str = None
 ) -> AutoGenAgent:
     """创建 Agent 实例"""
-    configs = {
-        "planner": {"name": "规划专家", "model": "qwen3.5-plus"},
-        "researcher": {"name": "研究专家", "model": "qwen3.5-plus"},
-        "coder": {"name": "编程专家", "model": "qwen3.5-plus"},
-        "writer": {"name": "写作专家", "model": "qwen3.5-plus"},
-        "reviewer": {"name": "审核专家", "model": "qwen3.5-plus"}
-    }
-    
-    if expert_type not in configs:
-        raise ValueError(f"未知专家类型：{expert_type}")
-    
-    cfg = configs[expert_type]
-    
-    config = AgentConfig(
-        id=f"{expert_type}_{uuid.uuid4().hex[:8]}",
-        name=cfg["name"],
-        expert_type=expert_type,
-        model=cfg["model"],
-        timeout=120
-    )
-    
-    agent = AutoGenAgent(config, workspace_dir)
-    agent.context.task_id = task_id
-    
-    return agent
+    return AutoGenAgent(expert_type, task_id, workspace_dir)
 
 
-# ========== 运行时信息 ==========
-
-class AutoGenRuntime:
-    """AutoGen 运行时"""
+class SimpleAgent:
+    """简化版 Agent（用于 main.py）"""
     
-    @staticmethod
-    def get_info():
-        from .runtime_abstraction import RuntimeInfo
-        return RuntimeInfo(
-            name="autogen",
-            description="AutoGen 多 Agent 协作（原生工具链）",
-            version="0.7.5",
-            capabilities={
-                "tool_calling": True,
-                "streaming": False,
-                "multi_modal": False,
-                "multi_agent": True
-            }
-        )
+    def __init__(self, expert_type: str = "researcher", task_id: str = None, workspace_dir: str = None):
+        self.expert_type = expert_type
+        self.task_id = task_id
+        self.workspace_dir = workspace_dir or "/home/hung/.openclaw/workspace"
+        self.client = httpx.Client(timeout=60.0)
+        
+        self.api_key = "sk-sp-de6e887faf1f49acbad120766050fdd9"
+        self.base_url = "https://coding.dashscope.aliyuncs.com/v1"
+        self.model = "qwen3.5-plus"
+        
+        self.prompts = {
+            "planner": "你是一个任务规划专家。请将任务分解为可执行的步骤。输出 JSON 格式。",
+            "researcher": "你是一个研究专家。请提供专业的研究分析。",
+            "coder": "你是一个编程专家。请编写高质量的代码。",
+            "writer": "你是一个写作专家。请撰写清晰的文章。",
+            "reviewer": "你是一个审核专家。请提供质量审核和反馈。"
+        }
     
-    @staticmethod
-    def supports_tool_calling() -> bool:
-        return AUTOGEN_AVAILABLE
-
-
-# ========== 测试 ==========
-
-async def test_basic():
-    """基础测试"""
-    print("\n" + "="*60)
-    print("🧪 AutoGen Agent 基础测试")
-    print("="*60)
-    
-    if not AUTOGEN_AVAILABLE:
-        print("❌ AutoGen 不可用")
-        return False
-    
-    print("✅ AutoGen 已加载")
-    print(f"✅ 工具注册：{len(tool_registry.tools)} 个")
-    
-    # 测试工具
-    print("\n工具测试:")
-    result = tool_registry.execute("read_file", {"path": "/etc/hosts"})
-    print(f"  read_file: {'✅' if len(result) > 0 else '❌'}")
-    
-    result = tool_registry.execute("list_files", {"dir_path": "/home/hung/.openclaw/workspace/multi-agent-system"})
-    print(f"  list_files: {'✅' if len(result) > 0 else '❌'}")
-    
-    # 测试 Agent
-    print("\nAgent 测试:")
-    agent = create_agent("researcher", task_id="test_001")
-    await agent.initialize()
-    
-    result = await agent.execute("列出 /home/hung/.openclaw/workspace/multi-agent-system/core 目录中的文件")
-    print(f"  Agent 执行：{'✅' if result.success else '❌'}")
-    if result.success:
-        print(f"  输出：{result.output[:200]}...")
-    
-    await agent.cleanup()
-    
-    print("\n" + "="*60)
-    print("✅ 测试完成")
-    print("="*60)
-    
-    return True
+    def execute(self, task: str, timeout: int = 120, max_retries: int = 3) -> str:
+        """执行任务（使用 httpx 同步模式，带重试）"""
+        system_prompt = self.prompts.get(self.expert_type, "你是一个专业助手。")
+        
+        payload = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": task}
+            ],
+            "max_tokens": 4096,
+            "temperature": 0.7
+        }
+        
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json"
+        }
+        
+        last_error = None
+        
+        for attempt in range(max_retries):
+            try:
+                response = self.client.post(
+                    f"{self.base_url}/chat/completions",
+                    headers=headers,
+                    json=payload,
+                    timeout=timeout
+                )
+                
+                if response.status_code == 200:
+                    data = response.json()
+                    return data["choices"][0]["message"]["content"]
+                else:
+                    raise RuntimeError(f"API 错误 {response.status_code}")
+                    
+            except Exception as e:
+                last_error = str(e)
+                if attempt < max_retries - 1:
+                    import time
+                    time.sleep(2 ** attempt)
+        
+        raise RuntimeError(f"API 调用失败 ({max_retries}次尝试): {last_error}")
 
 
 if __name__ == "__main__":
-    success = asyncio.run(test_basic())
-    exit(0 if success else 1)
+    async def test():
+        runtime = DirectLLMRuntime()
+        await runtime.initialize({})
+        
+        result = await runtime.execute(
+            task="用 10 个字回答你好",
+            context=None,
+            config={}
+        )
+        
+        print(f"结果：{result.output[:100] if result.success else result.error}")
+    
+    asyncio.run(test())

@@ -1,0 +1,17 @@
+{
+  "snapshot_d827e46eb15a": {
+    "step_index": 2,
+    "timestamp": 1772482507.682119,
+    "ttl": 7200
+  },
+  "snapshot_0d046aa966d0": {
+    "step_index": 4,
+    "timestamp": 1772482507.682119,
+    "ttl": 7200
+  },
+  "snapshot_3b951d4783ee": {
+    "step_index": 4,
+    "timestamp": 1772482507.682119,
+    "ttl": 86400
+  }
+}

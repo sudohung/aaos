@@ -1,0 +1,274 @@
+# 步骤 2
+
+**任务**: 使用 Python 的 pathlib 模块遍历目录并筛选所有.py 文件
+
+**状态**: completed
+
+**结果**:
+
+# 使用 Python pathlib 遍历目录并筛选 .py 文件
+
+以下是使用 Python `pathlib` 模块遍历目录并筛选所有 `.py` 文件的完整解决方案，包括基础用法、高级功能、错误处理和最佳实践。
+
+---
+
+## ✅ 基础实现
+
+```python
+from pathlib import Path
+
+def find_python_files_basic(root_path: str = ".") -> list[Path]:
+    """
+    基础版本：遍历目录查找所有 .py 文件
+    """
+    root = Path(root_path)
+    
+    if not root.exists():
+        raise FileNotFoundError(f"目录不存在: {root}")
+    
+    if not root.is_dir():
+        raise NotADirectoryError(f"路径不是目录: {root}")
+    
+    return list(root.rglob("*.py"))
+
+# 使用示例
+if __name__ == "__main__":
+    py_files = find_python_files_basic("./core")
+    print(f"找到 {len(py_files)} 个 Python 文件:")
+    for file in py_files:
+        print(f"  {file}")
+```
+
+---
+
+## 🔧 高级实现（支持过滤、排除、统计）
+
+```python
+from pathlib import Path
+from typing import Optional, Callable
+from dataclasses import dataclass
+
+@dataclass
+class PyFileStats:
+    """Python 文件统计信息"""
+    total_count: int = 0
+    total_size: int = 0
+    files: list[Path] = None
+    
+    def __post_init__(self):
+        if self.files is None:
+            self.files = []
+
+def find_python_files_advanced(
+    root_path: str = ".",
+    exclude_dirs: Optional[list[str]] = None,
+    min_size: int = 0,
+    max_size: Optional[int] = None,
+    custom_filter: Optional[Callable[[Path], bool]] = None,
+    show_stats: bool = True
+) -> PyFileStats:
+    """
+    高级版本：支持目录排除、大小过滤、自定义条件
+    """
+    root = Path(root_path).resolve()
+    
+    if not root.exists():
+        raise FileNotFoundError(f"目录不存在: {root}")
+    if not root.is_dir():
+        raise NotADirectoryError(f"路径不是目录: {root}")
+    
+    exclude_dirs = exclude_dirs or []
+    stats = PyFileStats()
+    
+    for py_file in root.rglob("*.py"):
+        # 排除指定目录
+        if any(exclude in py_file.parts for exclude in exclude_dirs):
+            continue
+        
+        # 大小过滤
+        try:
+            file_size = py_file.stat().st_size
+        except OSError:
+            continue
+        
+        if file_size < min_size:
+            continue
+        if max_size and file_size > max_size:
+            continue
+        
+        # 自定义过滤
+        if custom_filter and not custom_filter(py_file):
+            continue
+        
+        stats.files.append(py_file)
+        stats.total_count += 1
+        stats.total_size += file_size
+    
+    if show_stats:
+        print(f"\n📊 统计信息:")
+        print(f"  文件数量: {stats.total_count}")
+        print(f"  总大小: {stats.total_size / 1024:.2f} KB")
+        print(f"  平均大小: {stats.total_size / max(stats.total_count, 1) / 1024:.2f} KB")
+    
+    return stats
+
+# 使用示例
+if __name__ == "__main__":
+    result = find_python_files_advanced(
+        root_path="./core",
+        exclude_dirs=["__pycache__", ".git", "venv", ".venv"],
+        show_stats=True
+    )
+    
+    print(f"\n📁 Python 文件列表:")
+    for file in result.files[:10]:  # 显示前10个
+        print(f"  {file.relative_to(Path('./core').resolve())}")
+    if len(result.files) > 10:
+        print(f"  ... 还有 {len(result.files) - 10} 个文件")
+```
+
+---
+
+## 🛡️ 带错误处理的完整版本
+
+```python
+from pathlib import Path
+import logging
+from typing import Generator
+
+# 配置日志
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
+class PythonFileFinder:
+    """Python 文件查找器类"""
+    
+    def __init__(self, root_path: str = "."):
+        self.root = Path(root_path).resolve()
+        self._validate_root()
+    
+    def _validate_root(self):
+        """验证根目录"""
+        if not self.root.exists():
+            raise FileNotFoundError(f"目录不存在: {self.root}")
+        if not self.root.is_dir():
+            raise NotADirectoryError(f"路径不是目录: {self.root}")
+        if not self.root.is_absolute():
+            logger.warning(f"使用相对路径: {self.root}")
+    
+    def find_all(self, pattern: str = "*.py") -> Generator[Path, None, None]:
+        """查找所有匹配的文件（生成器）"""
+        try:
+            for file in self.root.rglob(pattern):
+                if file.is_file():
+                    yield file
+        except PermissionError as e:
+            logger.warning(f"权限错误: {e}")
+        except Exception as e:
+            logger.error(f"查找错误: {e}")
+            raise
+    
+    def find_with_info(self) -> list[dict]:
+        """查找文件并返回详细信息"""
+        files_info = []
+        for file in self.find_all():
+            try:
+                stat = file.stat()
+                files_info.append({
+                    'path': str(file),
+                    'relative_path': str(file.relative_to(self.root)),
+                    'name': file.name,
+                    'size': stat.st_size,
+                    'modified': stat.st_mtime,
+                    'created': stat.st_ctime
+                })
+            except OSError as e:
+                logger.warning(f"无法获取文件信息 {file}: {e}")
+        
+        return sorted(files_info, key=lambda x: x['size'], reverse=True)
+    
+    def get_summary(self) -> dict:
+        """获取目录摘要"""
+        files_info = self.find_with_info()
+        return {
+            'root_path': str(self.root),
+            'total_files': len(files_info),
+            'total_size': sum(f['size'] for f in files_info),
+            'largest_file': files_info[0] if files_info else None,
+            'files': files_info
+        }
+
+# 使用示例
+if __name__ == "__main__":
+    try:
+        finder = PythonFileFinder("./core")
+        summary = finder.get_summary()
+        
+        print(f"\n📂 目录: {summary['root_path']}")
+        print(f"📄 Python 文件数: {summary['total_files']}")
+        print(f"💾 总大小: {summary['total_size'] / 1024:.2f} KB")
+        
+        if summary['largest_file']:
+            print(f"🔝 最大文件: {summary['largest_file']['name']} "
+                  f"({summary['largest_file']['size'] / 1024:.2f} KB)")
+        
+        print(f"\n📋 文件列表 (前5个):")
+        for i, file in enumerate(summary['files'][:5], 1):
+            print(f"  {i}. {file['relative_path']} ({file['size']} bytes)")
+            
+    except (FileNotFoundError, NotADirectoryError) as e:
+        logger.error(f"错误: {e}")
+```
+
+---
+
+## 📊 功能对比表
+
+| 功能 | 基础版 | 高级版 | 类版本 |
+|------|--------|--------|--------|
+| 遍历目录 | ✅ | ✅ | ✅ |
+| 筛选 .py 文件 | ✅ | ✅ | ✅ |
+| 排除目录 | ❌ | ✅ | ✅ |
+| 大小过滤 | ❌ | ✅ | ✅ |
+| 错误处理 | 基础 | 中等 | 完整 |
+| 统计信息 | ❌ | ✅ | ✅ |
+| 生成器支持 | ❌ | ❌ | ✅ |
+| 日志记录 | ❌ | ❌ | ✅ |
+
+---
+
+## 🚀 快速使用示例
+
+```python
+# 最简单的用法
+from pathlib import Path
+
+py_files = list(Path("./core").rglob("*.py"))
+print(f"找到 {len(py_files)} 个 Python 文件")
+
+# 排除 __pycache__ 目录
+py_files = [
+    f for f in Path("./core").rglob("*.py") 
+    if "__pycache__" not in f.parts
+]
+
+# 获取文件大小
+for file in py_files:
+    print(f"{file.name}: {file.stat().st_size} bytes")
+```
+
+---
+
+## 💡 最佳实践建议
+
+1. **使用 `rglob()` 而非 `glob()`**：递归搜索子目录
+2. **始终验证路径存在性**：避免运行时错误
+3. **使用生成器处理大量文件**：节省内存
+4. **排除常见目录**：`__pycache__`, `.git`, `venv` 等
+5. **添加适当的错误处理**：处理权限问题
+6. **使用 `resolve()` 获取绝对路径**：避免路径混淆
+
+选择适合你需求的版本即可！ 😊

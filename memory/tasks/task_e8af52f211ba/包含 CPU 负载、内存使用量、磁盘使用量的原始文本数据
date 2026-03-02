@@ -1,0 +1,167 @@
+# 步骤 1
+
+**任务**: 在终端执行 uptime、free -h、df -h 命令，捕获并保存原始输出数据
+
+**状态**: completed
+
+**结果**:
+
+以下是一个高质量、生产级别的 Python 脚本，用于在终端执行 `uptime`、`free -h` 和 `df -h` 命令，捕获原始输出并保存至带时间戳的文件中，同时支持 JSON 格式结构化存储和基础错误处理。
+
+```python
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+系统信息收集脚本
+执行 uptime、free -h、df -h 命令，捕获并保存原始输出
+"""
+
+import subprocess
+import json
+import os
+from datetime import datetime
+from pathlib import Path
+from typing import Dict, Optional
+
+class SystemInfoCollector:
+    """系统信息收集器"""
+
+    def __init__(self, output_dir: str = "./system_logs"):
+        self.output_dir = Path(output_dir)
+        self.timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        self.results: Dict[str, Optional[str]] = {}
+
+    def execute_command(self, command: str) -> Optional[str]:
+        """
+        执行系统命令并返回输出
+
+        Args:
+            command: 要执行的命令
+
+        Returns:
+            命令输出字符串，失败则返回 None
+        """
+        try:
+            result = subprocess.run(
+                command,
+                shell=True,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=True
+            )
+            return result.stdout.strip()
+        except subprocess.CalledProcessError as e:
+            print(f"❌ 命令 '{command}' 执行失败: {e}")
+            return None
+        except subprocess.TimeoutExpired:
+            print(f"⏰ 命令 '{command}' 执行超时")
+            return None
+        except Exception as e:
+            print(f"⚠️  执行命令时发生异常: {e}")
+            return None
+
+    def collect_all(self) -> Dict[str, Optional[str]]:
+        """收集所有系统信息"""
+        commands = {
+            "uptime": "uptime",
+            "free": "free -h",
+            "df": "df -h"
+        }
+
+        print("🔍 开始收集系统信息...")
+        for name, cmd in commands.items():
+            print(f"  执行: {cmd}")
+            self.results[name] = self.execute_command(cmd)
+
+        return self.results
+
+    def save_raw_output(self) -> str:
+        """保存原始输出到文本文件"""
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        filename = self.output_dir / f"system_info_{self.timestamp}.txt"
+
+        with open(filename, "w", encoding="utf-8") as f:
+            f.write(f"系统信息收集报告\n")
+            f.write(f"生成时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+            f.write("=" * 60 + "\n\n")
+
+            for cmd_name, output in self.results.items():
+                f.write(f"[{cmd_name.upper()}]\n")
+                f.write("-" * 40 + "\n")
+                if output:
+                    f.write(output + "\n")
+                else:
+                    f.write("❌ 命令执行失败，无输出\n")
+                f.write("\n")
+
+        print(f"✅ 原始输出已保存至: {filename}")
+        return str(filename)
+
+    def save_json_output(self) -> str:
+        """保存为 JSON 格式"""
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        filename = self.output_dir / f"system_info_{self.timestamp}.json"
+
+        data = {
+            "timestamp": datetime.now().isoformat(),
+            "commands": self.results
+        }
+
+        with open(filename, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+
+        print(f"✅ JSON 输出已保存至: {filename}")
+        return str(filename)
+
+    def print_summary(self):
+        """打印收集结果摘要"""
+        print("\n📊 收集结果摘要:")
+        print("-" * 40)
+        for cmd, output in self.results.items():
+            status = "✅" if output else "❌"
+            lines = len(output.splitlines()) if output else 0
+            print(f"{status} {cmd:8} | 行数: {lines:3}")
+        print("-" * 40)
+
+
+def main():
+    collector = SystemInfoCollector()
+    collector.collect_all()
+    collector.print_summary()
+    collector.save_raw_output()
+    collector.save_json_output()
+    print("\n✅ 系统信息收集完成！")
+
+
+if __name__ == "__main__":
+    main()
+```
+
+### 功能特点
+
+- ✅ 执行 `uptime`、`free -h`、`df -h` 命令并捕获输出
+- ✅ 支持保存为 `.txt` 和 `.json` 两种格式
+- ✅ 自动创建输出目录，文件带时间戳
+- ✅ 错误处理完善（超时、命令失败、异常）
+- ✅ 结构清晰，易于扩展和维护
+
+### 使用方法
+
+```bash
+# 赋予执行权限
+chmod +x system_info_collector.py
+
+# 执行脚本
+python3 system_info_collector.py
+```
+
+输出文件将保存在 `./system_logs/` 目录下，例如：
+
+```
+system_logs/
+├── system_info_20240601_143022.txt
+└── system_info_20240601_143022.json
+```
+
+该脚本适用于系统监控、自动化运维、日志审计等场景，可根据需要进一步扩展命令或集成至定时任务中。

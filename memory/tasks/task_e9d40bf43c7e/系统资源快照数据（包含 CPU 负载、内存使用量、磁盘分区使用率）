@@ -1,0 +1,191 @@
+# 步骤 1
+
+**任务**: 执行 shell 命令 uptime、free -h、df -h，捕获标准输出并整理为结构化文本
+
+**状态**: completed
+
+**结果**:
+
+以下是用于执行 `uptime`、`free -h` 和 `df -h` 命令，并捕获其标准输出整理为结构化文本的两种高质量实现方案：Python 版本（推荐）和 Bash 版本（简洁）。
+
+---
+
+## ✅ 方案一：Python 脚本（推荐）
+
+该脚本具备以下特性：
+- 错误处理与命令执行超时控制
+- 输出结构化（支持文本与 JSON 格式）
+- 包含时间戳与主机信息
+- 易于扩展与维护
+
+```python
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+import subprocess
+import json
+import socket
+from datetime import datetime
+from typing import Dict, Optional
+
+class SystemMonitor:
+    def __init__(self, timeout: int = 10):
+        self.timeout = timeout
+        self.hostname = socket.gethostname()
+        self.timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    def execute_command(self, command: str) -> Dict[str, any]:
+        try:
+            result = subprocess.run(
+                command,
+                shell=True,
+                capture_output=True,
+                text=True,
+                timeout=self.timeout
+            )
+            return {
+                "success": result.returncode == 0,
+                "stdout": result.stdout.strip(),
+                "stderr": result.stderr.strip(),
+                "returncode": result.returncode
+            }
+        except subprocess.TimeoutExpired:
+            return {
+                "success": False,
+                "stdout": "",
+                "stderr": f"命令执行超时（{self.timeout}秒）",
+                "returncode": -1
+            }
+        except Exception as e:
+            return {
+                "success": False,
+                "stdout": "",
+                "stderr": str(e),
+                "returncode": -1
+            }
+
+    def collect_system_info(self) -> Dict[str, any]:
+        commands = {
+            "uptime": "uptime",
+            "memory": "free -h",
+            "disk": "df -h"
+        }
+        results = {}
+        for name, cmd in commands.items():
+            results[name] = self.execute_command(cmd)
+        return {
+            "hostname": self.hostname,
+            "timestamp": self.timestamp,
+            "commands": results
+        }
+
+    def format_text_output(self, data: Dict[str, any]) -> str:
+        lines = []
+        lines.append("=" * 60)
+        lines.append(f"系统监控报告")
+        lines.append("=" * 60)
+        lines.append(f"主机名: {data['hostname']}")
+        lines.append(f"时间: {data['timestamp']}")
+        lines.append("=" * 60)
+
+        labels = {"uptime": "运行时间", "memory": "内存使用", "disk": "磁盘使用"}
+        for key, label in labels.items():
+            cmd_result = data["commands"][key]
+            lines.append(f"\n【{label}】")
+            if cmd_result["success"]:
+                lines.append(cmd_result["stdout"])
+            else:
+                lines.append(f"❌ 执行失败: {cmd_result['stderr']}")
+        lines.append("\n" + "=" * 60)
+        return "\n".join(lines)
+
+    def format_json_output(self, data: Dict[str, any]) -> str:
+        return json.dumps(data, indent=2, ensure_ascii=False)
+
+    def run(self, output_format: str = "text") -> str:
+        data = self.collect_system_info()
+        if output_format == "json":
+            return self.format_json_output(data)
+        else:
+            return self.format_text_output(data)
+
+if __name__ == "__main__":
+    import sys
+    fmt = sys.argv[1] if len(sys.argv) > 1 else "text"
+    monitor = SystemMonitor()
+    print(monitor.run(fmt))
+```
+
+### 使用方式：
+
+```bash
+# 文本格式（默认）
+python3 system_monitor.py
+
+# JSON 格式
+python3 system_monitor.py json
+
+# 保存输出到文件
+python3 system_monitor.py text > report.txt
+python3 system_monitor.py json > report.json
+```
+
+---
+
+## ✅ 方案二：Bash 脚本（简洁版）
+
+适合快速执行，无需额外依赖：
+
+```bash
+#!/bin/bash
+
+TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
+HOSTNAME=$(hostname)
+
+echo "============================================================"
+echo "系统监控报告"
+echo "============================================================"
+echo "主机名: $HOSTNAME"
+echo "时间: $TIMESTAMP"
+echo "============================================================"
+
+echo -e "\n【运行时间】"
+uptime 2>&1 || echo "❌ 命令执行失败"
+
+echo -e "\n【内存使用】"
+free -h 2>&1 || echo "❌ 命令执行失败"
+
+echo -e "\n【磁盘使用】"
+df -h 2>&1 || echo "❌ 命令执行失败"
+
+echo -e "\n============================================================"
+```
+
+### 使用方式：
+
+```bash
+chmod +x system_monitor.sh
+./system_monitor.sh
+./system_monitor.sh > report.txt
+```
+
+---
+
+## 🔍 特性对比
+
+| 特性           | Python 脚本         | Bash 脚本       |
+|----------------|---------------------|------------------|
+| 错误处理       | ✅ 完善              | ⚠️ 基础          |
+| 输出格式       | ✅ 文本 / JSON       | ✅ 文本          |
+| 可扩展性       | ✅ 高（易添加指标）  | ⚠️ 低            |
+| 依赖           | Python 3            | Bash            |
+| 推荐场景       | 生产/自动化/集成    | 快速临时检查     |
+
+---
+
+## ✅ 推荐
+
+- 若需集成到监控系统、支持 JSON 输出或扩展功能，推荐使用 **Python 脚本**。
+- 若仅需快速查看系统状态，**Bash 脚本** 更简单直接。
+
+两种方案均具备良好结构化输出与错误处理，可根据实际需求灵活选择。

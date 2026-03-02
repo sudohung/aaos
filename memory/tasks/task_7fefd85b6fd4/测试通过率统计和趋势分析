@@ -1,0 +1,39 @@
+# 步骤 8
+
+**任务**: 解析测试日志 JSONL，计算测试通过率趋势
+
+**状态**: completed
+
+**结果**:
+
+ARCHITECTURE.md
+test_all_api_configs.py
+test_agent.py
+docs
+runtimes
+test_simple.py
+uptime_report.md
+test_full.py
+test_openai_compat.py
+scripts
+main_simple.py
+review-request.md
+core
+experts
+LESSONS.md
+config
+.git
+main.py
+backups
+requirements.txt
+prompts
+test_sync.py
+README.md
+QUICKSTART.md
+cleanup_script.py
+.bus
+opencode-review.md
+memory
+task_steps.json
+multi-agent-system
+tests

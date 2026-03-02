@@ -1,0 +1,107 @@
+# 步骤 4
+
+**任务**: 使用 echo 或文本编辑器将测试内容写入 test-logs 目录下的新文件
+
+**状态**: completed
+
+**结果**:
+
+基于之前的步骤（目录检查、创建方案、日志格式定义），以下是将测试内容写入 `test-logs` 目录的具体实施指南。
+
+由于我无法直接操作您的本地文件系统，请**复制以下命令到您的终端执行**。这些命令将创建一个符合 Step 3 定义的 JSON Lines 格式的测试日志文件。
+
+### 方案一：使用 `cat` 和 Heredoc（推荐）
+这是最干净的方法，适合一次性写入多行结构化数据。
+
+```bash
+#!/bin/bash
+
+# 1. 定义路径和文件名
+LOG_DIR="/home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs"
+LOG_FILE="$LOG_DIR/agent-run-20231027-001.jsonl"
+
+# 2. 确保目录存在
+mkdir -p "$LOG_DIR"
+
+# 3. 写入测试日志内容 (JSON Lines 格式)
+cat > "$LOG_FILE" << EOF
+{"timestamp": "2023-10-27T10:00:00.123Z", "agent_id": "orchestrator", "event_type": "SYSTEM_START", "message": "多智能体系统初始化完成", "metadata": {"version": "1.0.0"}}
+{"timestamp": "2023-10-27T10:00:01.456Z", "agent_id": "agent_001", "event_type": "TASK_RECV", "message": "接收到数据预处理任务", "metadata": {"task_id": "T-1001"}}
+{"timestamp": "2023-10-27T10:00:02.789Z", "agent_id": "agent_001", "event_type": "THINK", "message": "正在分析数据 schema", "metadata": {"duration_ms": 150}}
+{"timestamp": "2023-10-27T10:00:03.012Z", "agent_id": "agent_002", "event_type": "ACT", "message": "执行数据库写入操作", "metadata": {"rows_affected": 50}}
+{"timestamp": "2023-10-27T10:00:05.000Z", "agent_id": "orchestrator", "event_type": "SYSTEM_STOP", "message": "所有任务执行完毕，系统关闭", "metadata": {"status": "SUCCESS"}}
+EOF
+
+echo "✓ 测试日志文件已创建：$LOG_FILE"
+```
+
+---
+
+### 方案二：使用 `echo` 命令（适合追加日志）
+如果您想模拟实时日志生成，可以使用 `echo` 逐行追加。
+
+```bash
+# 定义路径
+LOG_FILE="/home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/agent-run-002.jsonl"
+
+# 清空或创建新文件
+> "$LOG_FILE"
+
+# 追加日志条目
+echo '{"timestamp": "2023-10-27T11:00:00.000Z", "agent_id": "agent_003", "event_type": "ERROR", "message": "连接超时", "metadata": {"retry_count": 3}}' >> "$LOG_FILE"
+echo '{"timestamp": "2023-10-27T11:00:01.000Z", "agent_id": "agent_003", "event_type": "RECOVER", "message": "连接已恢复", "metadata": {"latency_ms": 200}}' >> "$LOG_FILE"
+
+echo "✓ 已通过 echo 写入测试日志：$LOG_FILE"
+```
+
+---
+
+### 方案三：使用文本编辑器 (Vim/Nano)
+如果您希望手动编辑内容，可以使用以下命令：
+
+1.  **打开/创建文件：**
+    ```bash
+    vim /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/manual-edit.jsonl
+    # 或者
+    nano /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/manual-edit.jsonl
+    ```
+
+2.  **粘贴以下内容：**
+    ```json
+    {"timestamp": "2023-10-27T12:00:00.000Z", "agent_id": "human_in_loop", "event_type": "INTERVENTION", "message": "人工干预确认", "metadata": {"user_id": "admin"}}
+    ```
+
+3.  **保存并退出：**
+    *   **Vim:** 按 `Esc`，输入 `:wq`，回车。
+    *   **Nano:** 按 `Ctrl+O`，回车，然后 `Ctrl+X`。
+
+---
+
+### 验证写入结果
+
+执行以下命令确认文件内容是否正确写入且格式合法：
+
+```bash
+# 1. 查看文件是否存在及大小
+ls -lh /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/*.jsonl
+
+# 2. 查看文件内容
+cat /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/agent-run-20231027-001.jsonl
+
+# 3. (可选) 验证 JSON 格式合法性 (需要 jq 工具)
+# 如果未安装 jq，可跳过此步
+if command -v jq &> /dev/null; then
+    cat /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/agent-run-20231027-001.jsonl | jq . > /dev/null && echo "✓ JSON 格式验证通过"
+else
+    echo "⚠ 未检测到 jq 工具，跳过 JSON 语法验证"
+fi
+```
+
+### 最佳实践建议
+
+1.  **文件命名：** 建议包含日期或运行 ID（如 `run-001.jsonl`），以便于追溯。
+2.  **权限管理：** 确保当前用户对该目录有写入权限。如果遇到 `Permission denied`，请检查目录所有权 (`chown`) 或权限 (`chmod`)。
+3.  **日志轮转：** 在实际生产环境中，请注意日志文件大小，避免单个文件过大，建议实施日志轮转策略（log rotation）。
+4.  **编码格式：** 确保编辑器保存为 **UTF-8** 无 BOM 格式，以避免解析错误。
+
+您现在可以执行上述任一方案来完成测试内容的写入。

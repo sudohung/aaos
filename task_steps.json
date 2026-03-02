@@ -1,0 +1,9 @@
+{
+    "steps": [
+        {
+            "expert": "coder",
+            "task": "执行 uptime 命令获取系统运行时间信息",
+            "output": "系统运行时间、用户数量、负载平均值等 uptime 命令输出结果"
+        }
+    ]
+}

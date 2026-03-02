@@ -1,0 +1,97 @@
+# 步骤 3
+
+**任务**: 生成测试日志内容模板（包含时间戳、代理 ID、事件类型等字段）
+
+**状态**: completed
+
+**结果**:
+
+# 多智能体系统测试日志内容模板
+
+基于您之前的步骤（目录检查与创建），以下是为路径 `/home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs` 设计的标准化测试日志内容模板。
+
+为了确保日志既适合**人类阅读**又适合**机器解析**，推荐采用 **JSON 行格式 (JSON Lines)**。每一行代表一个独立的日志事件。
+
+---
+
+## 1. 日志字段定义
+
+| 字段名 | 类型 | 必填 | 说明 | 示例 |
+| :--- | :--- | :--- | :--- | :--- |
+| `timestamp` | String | ✅ | ISO 8601 标准时间戳，含时区 | `2023-10-27T10:00:00.123Z` |
+| `agent_id` | String | ✅ | 智能体唯一标识符 | `agent_001`, `coordinator` |
+| `event_type` | String | ✅ | 事件分类（动作或状态） | `START`, `THINK`, `ACT`, `ERROR` |
+| `level` | String | ✅ | 日志级别 | `INFO`, `WARNING`, `ERROR` |
+| `message` | String | ✅ | 人类可读的事件描述 | "开始执行任务分配" |
+| `session_id` | String | ⭕ | 会话或任务追踪 ID | `task_20231027_01` |
+| `metadata` | Object | ⭕ | 额外结构化数据（可选） | `{"latency_ms": 120}` |
+
+---
+
+## 2. 日志内容模板示例
+
+以下是保存为 `.log` 或 `.jsonl` 文件的实际内容示例：
+
+```json
+{"timestamp": "2023-10-27T10:00:00.123Z", "agent_id": "agent_001", "event_type": "SYSTEM_INIT", "level": "INFO", "message": "智能体初始化完成", "session_id": "sess_abc123", "metadata": {"version": "1.0.2"}}
+{"timestamp": "2023-10-27T10:00:01.456Z", "agent_id": "agent_001", "event_type": "TASK_RECEIVE", "level": "INFO", "message": "接收到新任务指令", "session_id": "sess_abc123", "metadata": {"task_id": "task_99"}}
+{"timestamp": "2023-10-27T10:00:02.789Z", "agent_id": "agent_002", "event_type": "COMMUNICATION", "level": "INFO", "message": "向 agent_001 发送握手信号", "session_id": "sess_abc123", "metadata": {"protocol": "tcp"}}
+{"timestamp": "2023-10-27T10:00:05.000Z", "agent_id": "agent_001", "event_type": "ERROR", "level": "ERROR", "message": "资源访问超时", "session_id": "sess_abc123", "metadata": {"error_code": 504, "retry_count": 1}}
+```
+
+---
+
+## 3. Python 生成器实现示例
+
+您可以将此代码集成到您的多智能体系统中，自动将日志写入之前创建的目录。
+
+```python
+import json
+import os
+from datetime import datetime, timezone
+
+# 配置日志路径 (基于步骤 2 创建的目录)
+LOG_DIR = "/home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs"
+LOG_FILE = os.path.join(LOG_DIR, "agent_runtime.log")
+
+def write_log(agent_id, event_type, message, level="INFO", session_id=None, metadata=None):
+    """
+    写入标准化测试日志
+    """
+    # 确保目录存在
+    os.makedirs(LOG_DIR, exist_ok=True)
+    
+    log_entry = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "agent_id": agent_id,
+        "event_type": event_type,
+        "level": level,
+        "message": message,
+        "session_id": session_id,
+        "metadata": metadata or {}
+    }
+    
+    # 以追加模式写入 JSON 行
+    with open(LOG_FILE, "a", encoding="utf-8") as f:
+        f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
+
+# 使用示例
+if __name__ == "__main__":
+    write_log(
+        agent_id="agent_001", 
+        event_type="START", 
+        message="测试流程开始", 
+        session_id="test_run_01"
+    )
+```
+
+---
+
+## 4. 最佳实践建议
+
+1.  **时间标准化**：始终使用 **UTC 时间** 并包含毫秒精度，以便跨时区调试和精确排序。
+2.  **日志轮转 (Log Rotation)**：测试过程中日志可能快速增长。建议配置日志轮转（例如按文件大小 10MB 或按天切割），避免单个文件过大。
+3.  **敏感信息脱敏**：在 `metadata` 字段中，切勿记录密码、API Key 或个人隐私数据。
+4.  **事件类型枚举**：在代码中定义 `EventType` 枚举类，避免手动字符串拼写错误（如 `STARTE` vs `START`）。
+
+此模板可直接配合您之前创建的目录结构使用，确保测试过程可追踪、可分析。

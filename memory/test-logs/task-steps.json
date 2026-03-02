@@ -1,0 +1,19 @@
+{
+    "steps": [
+        {"expert": "coder", "task": "执行 uptime 命令获取系统运行时间和负载信息", "output": "系统运行时间和负载数据"},
+        {"expert": "coder", "task": "执行 free -h 命令获取内存使用情况", "output": "内存使用数据（总量、已用、可用）"},
+        {"expert": "coder", "task": "执行 df -h 命令获取磁盘使用情况", "output": "磁盘分区使用数据"},
+        {"expert": "researcher", "task": "分析系统资源数据，评估CPU、内存、磁盘使用趋势和健康状态", "output": "系统资源分析报告"},
+        {"expert": "coder", "task": "列出 core 目录下所有.py 文件", "output": "Python 文件列表"},
+        {"expert": "coder", "task": "读取每个.py 文件并统计代码行数、函数数（def）、类数（class）", "output": "各文件的代码统计信息"},
+        {"expert": "researcher", "task": "识别代码复杂度最高的文件（行数最多或函数/类最多的文件）", "output": "复杂度最高文件标识"},
+        {"expert": "researcher", "task": "读取 /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/automated-test.jsonl 文件", "output": "测试日志原始数据"},
+        {"expert": "researcher", "task": "解析测试日志，计算测试通过率及趋势", "output": "测试通过率统计"},
+        {"expert": "researcher", "task": "分析测试失败模式，识别高频失败类型", "output": "测试失败模式分析"},
+        {"expert": "coder", "task": "执行 git log --oneline -30 获取最近30次提交记录", "output": "最近30次提交列表"},
+        {"expert": "researcher", "task": "分析提交记录，识别开发热点模块（被修改最多的目录/文件）", "output": "开发热点模块分析"},
+        {"expert": "researcher", "task": "评估开发活跃度（提交频率、时间分布）", "output": "开发活跃度评估"},
+        {"expert": "writer", "task": "整合所有分析结果，撰写综合诊断报告（不少于500字）", "output": "完整的诊断报告内容"},
+        {"expert": "coder", "task": "将报告保存到 /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/mega-diagnosis-20260303-0040.md", "output": "报告文件保存成功"}
+    ]
+}

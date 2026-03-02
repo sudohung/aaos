@@ -298,7 +298,9 @@ class Orchestrator:
                 agent=agent,
                 task=step.description,
                 context=agent_context,
-                max_retries=3
+                self_correction=self.self_correction,
+                task_id=task_id,
+                step_index=step.step_index
             )
             
             step.completed_at = datetime.now().timestamp()
@@ -344,7 +346,7 @@ class Orchestrator:
         if self.context_manager:
             await self.context_manager.create_snapshot(task_id, context, ttl=86400)  # 24 小时
         
-        print(f"\n✅ 任务完成！结果保存在：{self.workspace_dir}/multi-agent-system/memory/tasks/{task_id}/result.md")
+        print(f"\n✅ 任务完成！结果保存在：{self.workspace_dir}/memory/tasks/{task_id}/result.md")
         
         return task.result
     
@@ -391,7 +393,7 @@ class Orchestrator:
     
     async def _save_task_state(self, task: TaskPlan):
         """保存任务状态"""
-        task_dir = self.workspace_dir / "multi-agent-system" / "memory" / "tasks" / task.task_id
+        task_dir = self.workspace_dir / "memory" / "tasks" / task.task_id
         task_dir.mkdir(parents=True, exist_ok=True)
         
         state_file = task_dir / "state.json"
@@ -409,10 +411,18 @@ class Orchestrator:
     
     async def _save_step_result(self, task_id: str, step: TaskStep):
         """保存步骤结果"""
-        task_dir = self.workspace_dir / "multi-agent-system" / "memory" / "tasks" / task_id
+        import re
+        
+        task_dir = self.workspace_dir / "memory" / "tasks" / task_id
         task_dir.mkdir(parents=True, exist_ok=True)
         
-        result_file = task_dir / step.output_name
+        # 标准化输出文件名为安全的 ASCII 字符
+        # 将中文字符转换为拼音或简单的 step_N.md 格式
+        safe_filename = re.sub(r'[^\w\-.]', '_', step.output_name)[:50]
+        if not safe_filename.endswith('.md'):
+            safe_filename = f"step_{step.step_index}.md"
+        
+        result_file = task_dir / safe_filename
         with open(result_file, 'w', encoding='utf-8') as f:
             f.write(f"# 步骤 {step.step_index}\n\n")
             f.write(f"**任务**: {step.description}\n\n")

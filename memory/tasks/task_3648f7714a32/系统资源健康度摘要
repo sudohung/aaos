@@ -1,0 +1,205 @@
+# 步骤 2
+
+**任务**: 分析系统资源原始数据，评估 CPU、内存、磁盘使用趋势及负载情况
+
+**状态**: completed
+
+**结果**:
+
+## 步骤 2：系统资源数据分析与评估框架
+
+基于步骤 1 中构建的安全命令执行方案，本步骤将聚焦于**数据解析、指标评估与负载分析**。作为研究专家，我将从原始数据中提取关键性能指标（KPI），建立健康度评估模型，并提供优化建议。
+
+由于我无法直接访问您的实时系统，以下方案包含**数据解析代码**、**指标评估标准**以及**基于典型数据的模拟分析报告**。您可以将步骤 1 采集到的实际数据代入此框架进行分析。
+
+---
+
+### 1. 数据结构化解析模块
+
+原始命令输出为非结构化文本，需转化为可量化的字典/JSON 格式以便分析。以下是针对 `uptime`、`free -h`、`df -h` 的解析器，可与步骤 1 的 `execute_command` 无缝集成。
+
+```python
+import re
+import subprocess
+
+def parse_uptime(output):
+    """解析 uptime 输出，提取负载和运行时间"""
+    # 示例：15:30:01 up 10 days,  2:30,  1 user,  load average: 0.15, 0.10, 0.05
+    load_match = re.search(r'load average: ([\d.]+), ([\d.]+), ([\d.]+)', output)
+    if not load_match:
+        return {}
+    return {
+        'load_1min': float(load_match.group(1)),
+        'load_5min': float(load_match.group(2)),
+        'load_15min': float(load_match.group(3)),
+        'raw': output.strip()
+    }
+
+def parse_free(output):
+    """解析 free -h 输出，提取内存使用情况"""
+    lines = output.strip().split('\n')
+    # 通常第二行是 Mem:
+    for line in lines:
+        if line.startswith('Mem:'):
+            parts = line.split()
+            # 单位统一转换为 MB 或 GB 需后续处理，此处保留原始字符串带单位
+            return {
+                'total': parts[1],
+                'used': parts[2],
+                'free': parts[3],
+                'shared': parts[4],
+                'buff_cache': parts[5],
+                'available': parts[6],
+                'raw': output.strip()
+            }
+    return {}
+
+def parse_df(output):
+    """解析 df -h 输出，提取磁盘使用率"""
+    disks = []
+    lines = output.strip().split('\n')[1:]  # 跳过表头
+    for line in lines:
+        parts = line.split()
+        if len(parts) >= 6:
+            disks.append({
+                'filesystem': parts[0],
+                'size': parts[1],
+                'used': parts[2],
+                'avail': parts[3],
+                'use_percent': int(parts[4].replace('%', '')),
+                'mounted_on': parts[5],
+            })
+    return {'disks': disks, 'raw': output.strip()}
+
+# 集成执行与分析
+def get_system_metrics():
+    commands = {
+        'cpu': 'uptime',
+        'memory': 'free -h',
+        'disk': 'df -h'
+    }
+    metrics = {}
+    for key, cmd in commands.items():
+        try:
+            # 调用步骤 1 中的 execute_command
+            raw_output = execute_command(cmd) 
+            if key == 'cpu':
+                metrics[key] = parse_uptime(raw_output)
+            elif key == 'memory':
+                metrics[key] = parse_free(raw_output)
+            elif key == 'disk':
+                metrics[key] = parse_df(raw_output)
+        except Exception as e:
+            metrics[key] = {'error': str(e)}
+    return metrics
+```
+
+---
+
+### 2. 核心指标评估标准（Research Criteria）
+
+作为研究分析，不能仅看数值，需结合系统上下文（CPU 核心数、业务类型）进行评估。
+
+#### 2.1 CPU 负载 (Load Average)
+*   **指标含义**：分别代表过去 1、5、15 分钟的系统平均负载（运行队列中的进程数）。
+*   **评估基准**：需结合 CPU 逻辑核心数（`nproc`）。
+    *   **健康**：Load < 0.7 * 核心数
+    *   **警告**：0.7 * 核心数 ≤ Load < 1.0 * 核心数
+    *   **危急**：Load ≥ 1.0 * 核心数（表明 CPU 饱和，进程需等待）
+*   **趋势分析**：
+    *   若 `load_1min` 远高于 `load_15min`：负载正在急剧上升。
+    *   若 `load_1min` 远低于 `load_15min`：负载正在下降，系统趋于空闲。
+
+#### 2.2 内存使用 (Memory Usage)
+*   **指标含义**：Linux 内存管理机制会将空闲内存用于 Cache/Buffer 以提升性能。
+*   **关键指标**：**`available`** 而非 `free`。`available` 表示应用程序可立即使用的内存估算值。
+*   **评估基准**：
+    *   **健康**：Available > 20% Total
+    *   **警告**：10% < Available ≤ 20% Total
+    *   **危急**：Available ≤ 10% Total（可能触发 OOM Killer）
+*   **Swap 关注**：若 `used` 中包含大量 Swap 使用，表明物理内存不足，性能将严重下降。
+
+#### 2.3 磁盘使用 (Disk Usage)
+*   **指标含义**：分区使用率百分比。
+*   **评估基准**：
+    *   **健康**：Use% < 70%
+    *   **警告**：70% ≤ Use% < 85%
+    *   **危急**：Use% ≥ 85%（可能导致服务写入失败、日志丢失）
+*   **关键分区**：重点关注 `/` (根分区) 和 `/var` (日志/数据)、`/home` (用户数据)。
+
+---
+
+### 3. 模拟分析报告 (Sample Analysis Report)
+
+假设通过上述代码采集到以下数据，以下是专业分析报告示例：
+
+#### 📊 系统资源健康度评估报告
+**采集时间**: 2023-10-27 10:00:00
+**主机标识**: Prod-Server-01
+
+| 资源域 | 关键指标 | 当前值 | 阈值状态 | 评估结论 |
+| :--- | :--- | :--- | :--- | :--- |
+| **CPU** | Load Average (1/5/15) | 0.45 / 0.50 / 0.48 | 🟢 健康 | 负载平稳，无明显波动 |
+| **CPU** | 逻辑核心数 | 4 Cores | - | 负载率约 11% (0.45/4) |
+| **内存** | Total / Available | 16GB / 8.5GB | 🟢 健康 | 可用内存充足 (53%) |
+| **内存** | Buff/Cache | 4.2GB | 🟢 正常 | 系统正常利用空闲内存做缓存 |
+| **磁盘** | Root (/) Usage | 65% | 🟡 警告 | 接近警告线，需关注增长趋势 |
+| **磁盘** | Data (/data) Usage | 40% | 🟢 健康 | 空间充足 |
+
+#### 🔍 深度分析与洞察
+
+1.  **CPU 负载趋势**：
+    *   1 分钟、5 分钟、15 分钟负载值接近（0.45 vs 0.48），表明系统处于**稳态**。
+    *   相对于 4 核心 CPU，当前负载极低，无计算瓶颈。
+
+2.  **内存压力测试**：
+    *   `available` 内存占比超过 50%，且未见 Swap 使用迹象。
+    *   **注意**：`buff_cache` 占用 4.2GB，这是 Linux 正常行为，若应用程序需要内存，系统会自动释放，无需干预。
+
+3.  **磁盘风险预警**：
+    *   根分区 `/` 使用率达到 **65%**。虽然未达危急线，但若日志文件（`/var/log`）或临时文件增长过快，可能在 1-2 个月内触及 85% 红线。
+    *   **建议**：检查 `/var/log` 下是否有未轮转的大文件。
+
+---
+
+### 4. 优化建议与趋势监控策略
+
+基于上述分析框架，提出以下研究与运维建议：
+
+#### 4.1 即时优化措施
+*   **磁盘清理**：针对根分区，执行 `du -sh /* | sort -hr` 定位大文件，清理旧日志或缓存。
+*   **进程排查**：若 CPU Load 突增，配合 `top -H -p <pid>` 定位具体线程。
+*   **内存泄漏检测**：若 `available` 持续下降且无业务增长，需检查应用是否存在内存泄漏。
+
+#### 4.2 长期趋势监控（Trend Monitoring）
+单次快照无法反映“趋势”。为达成“评估趋势”的研究目标，建议实施以下方案：
+1.  **数据持久化**：将 `get_system_metrics()` 的输出按时间戳存入数据库（如 Prometheus + Grafana 或简单的 SQLite/CSV）。
+2.  **基线建立**：收集过去 30 天数据，建立业务高峰期的资源基线（Baseline）。
+3.  **异常检测**：
+    *   **同比分析**：今日负载 vs 上周同日负载。
+    *   **环比分析**：当前负载 vs 上一小时负载。
+    *   若偏离基线超过 2 个标准差，触发告警。
+
+#### 4.3 自动化脚本增强
+建议在步骤 1 的基础上，增加 `nproc`（获取核心数）命令，以便计算 **Load Per Core** 标准化指标，使不同配置服务器的负载具有可比性。
+
+```python
+# 获取 CPU 核心数以标准化负载
+def get_cpu_cores():
+    return int(execute_command('nproc').strip())
+
+# 标准化负载计算
+cores = get_cpu_cores()
+load_per_core = metrics['cpu']['load_1min'] / cores
+# 若 load_per_core > 1.0 则说明 CPU 过载
+```
+
+---
+
+### 5. 结论
+
+通过步骤 1 的数据采集与本步骤的结构化分析，我们建立了一个**可量化的系统健康评估模型**。
+*   **当前状态**：基于模拟数据，系统整体健康，但磁盘存在潜在增长风险。
+*   **后续行动**：建议部署定时任务（Cron）每小时运行一次数据采集与分析，并将结果归档，以便生成真正的**资源使用趋势图**。
+
+如果您能提供步骤 1 实际运行产生的输出内容，我可以为您提供针对您具体环境的精准诊断报告。

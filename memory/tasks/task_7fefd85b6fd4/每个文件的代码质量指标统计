@@ -1,0 +1,2421 @@
+# 步骤 5
+
+**任务**: 读取 core 目录每个 .py 文件内容并统计代码行数、函数数、类数
+
+**状态**: completed
+
+**结果**:
+
+"""
+动态 Agent 工厂模块
+
+支持运行时创建新专家类型
+"""
+
+import asyncio
+import json
+import uuid
+import yaml
+from pathlib import Path
+from datetime import datetime
+from typing import Optional, Dict, List, Any
+from dataclasses import dataclass, field, asdict
+
+from .agent import AutoGenAgent as Agent, AgentConfig, AgentContext, ExecutionResult
+
+
+@dataclass
+class ExpertDefinition:
+    """专家定义"""
+    id: str
+    name: str
+    description: str
+    capabilities: List[str]
+    prompt_template: str
+    examples: List[str] = field(default_factory=list)
+    created_at: float = field(default_factory=datetime.now().timestamp)
+    version: str = "1.0"
+    status: str = "active"  # active | deprecated
+
+
+class DynamicAgentFactory:
+    """动态 Agent 工厂"""
+    
+    def __init__(self, workspace_dir: str = None):
+        self.workspace_dir = Path(workspace_dir) or Path("/home/hung/.openclaw/workspace")
+        self.experts_dir = self.workspace_dir / "multi-agent-system" / "experts"
+        self.experts_dir.mkdir(parents=True, exist_ok=True)
+        
+        # 预定义专家
+        self.builtin_experts = {
+            "planner": "规划专家",
+            "researcher": "研究专家",
+            "coder": "编程专家",
+            "writer": "写作专家",
+            "reviewer": "审核专家"
+        }
+        
+        # 动态专家缓存
+        self.dynamic_experts: Dict[str, ExpertDefinition] = {}
+        
+        # 加载已有动态专家
+        self._load_dynamic_experts()
+    
+    def _load_dynamic_experts(self):
+        """加载已有动态专家"""
+        for expert_file in self.experts_dir.glob("*.json"):
+            try:
+                with open(expert_file, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                    expert = ExpertDefinition(**data)
+                    if expert.status == "active":
+                        self.dynamic_experts[expert.id] = expert
+            except Exception as e:
+                print(f"⚠️ 加载专家 {expert_file} 失败：{e}")
+    
+    async def create_expert_type(
+        self,
+        name: str,
+        description: str,
+        capabilities: List[str],
+        examples: List[str] = None,
+        task_context: str = None
+    ) -> str:
+        """
+        创建新专家类型
+        
+        参数:
+            name: 专家名称
+            description: 专家描述
+            capabilities: 能力列表
+            examples: 示例任务列表
+            task_context: 任务上下文（可选）
+        
+        返回:
+            str: 专家类型 ID
+        """
+        print(f"\n🔧 创建新专家类型：{name}")
+        
+        # 1. 使用 LLM 生成 Prompt 模板
+        print("1. 生成 Prompt 模板...")
+        prompt_template = await self._generate_prompt_template(
+            name, description, capabilities, task_context
+        )
+        
+        # 2. 验证能力
+        print("2. 验证能力...")
+        valid = await self._validate_capabilities(prompt_template, capabilities, examples)
+        
+        if not valid:
+            raise ValueError("能力验证失败")
+        
+        # 3. 生成专家 ID
+        expert_id = f"expert_{name}_{uuid.uuid4().hex[:8]}"
+        
+        # 4. 创建专家定义
+        expert = ExpertDefinition(
+            id=expert_id,
+            name=name,
+            description=description,
+            capabilities=capabilities,
+            prompt_template=prompt_template,
+            examples=examples or []
+        )
+        
+        # 5. 保存到文件
+        await self._save_expert(expert)
+        
+        # 6. 注册到缓存
+        self.dynamic_experts[expert_id] = expert
+        
+        print(f"✅ 专家类型创建成功：{expert_id}")
+        print(f"   名称：{name}")
+        print(f"   能力：{', '.join(capabilities)}")
+        
+        return expert_id
+    
+    async def _generate_prompt_template(
+        self,
+        name: str,
+        description: str,
+        capabilities: List[str],
+        task_context: str = None
+    ) -> str:
+        """使用 LLM 生成 Prompt 模板"""
+        runtime = DirectLLMRuntime(str(self.workspace_dir))
+        
+        prompt = f"""你是一个专家系统设计师。请为以下专家角色设计一个专业的 Prompt 模板：
+
+**专家名称**: {name}
+**专家描述**: {description}
+**核心能力**: {', '.join(capabilities)}
+{f'**任务上下文**: {task_context}' if task_context else ''}
+
+请设计一个 Prompt 模板，包含以下内容:
+1. 角色定义（明确专家身份）
+2. 核心职责（具体工作内容）
+3. 能力要求（如何展现专业能力）
+4. 输出规范（格式、风格要求）
+5. 注意事项（边界和限制）
+
+输出格式:
+```markdown
+# {name}
+
+## 角色定义
+...
+
+## 核心职责
+...
+
+## 能力要求
+...
+
+## 输出规范
+...
+
+## 注意事项
+...
+```
+"""
+        
+        config = AgentConfig(
+            id="prompt_generator",
+            name="Prompt 生成器",
+            expert_type="writer",
+            model="qwen3.5-plus",
+            prompt_file="",
+            timeout=60
+        )
+        
+        result = await runtime.execute(prompt, AgentContext(task_id="prompt_gen"), config)
+        
+        if result.success:
+            # 提取 markdown 内容
+            import re
+            match = re.search(r'```markdown\n(.+?)\n```', result.output, re.DOTALL)
+            if match:
+                return match.group(1).strip()
+            return result.output.strip()
+        else:
+            # 使用默认模板
+            return self._create_default_template(name, description, capabilities)
+    
+    def _create_default_template(
+        self,
+        name: str,
+        description: str,
+        capabilities: List[str]
+    ) -> str:
+        """创建默认 Prompt 模板"""
+        return f"""# {name}
+
+## 角色定义
+你是一个{name}，{description}。
+
+## 核心职责
+1. 专业地完成用户分配的任务
+2. 展现以下核心能力：{', '.join(capabilities)}
+3. 保证输出质量和准确性
+
+## 能力要求
+- 深入理解任务需求
+- 运用专业知识解决问题
+- 清晰表达思路和结论
+
+## 输出规范
+- 结构清晰，逻辑连贯
+- 使用专业术语但易于理解
+- 必要时提供示例和解释
+
+## 注意事项
+- 不要超出专业能力范围
+- 遇到不确定的内容要说明
+- 保持客观和准确
+"""
+    
+    async def _validate_capabilities(
+        self,
+        prompt_template: str,
+        capabilities: List[str],
+        examples: List[str] = None
+    ) -> bool:
+        """验证专家能力"""
+        runtime = DirectLLMRuntime(str(self.workspace_dir))
+        
+        # 使用示例任务测试
+        test_tasks = examples or [
+            f"请{name}完成一个典型任务"
+        ]
+        
+        for task in test_tasks[:1]:  # 只测试 1 个
+            config = AgentConfig(
+                id="validator",
+                name="验证器",
+                expert_type="reviewer",
+                model="qwen3.5-plus",
+                prompt_file="",
+                timeout=30
+            )
+            
+            # 临时使用生成的 Prompt
+            validation_prompt = f"""{prompt_template}
+
+## 测试任务
+{task}
+
+请执行上述任务，展示你的专业能力。"""
+            
+            result = await runtime.execute(validation_prompt, AgentContext(task_id="validate"), config)
+            
+            if not result.success or len(result.output) < 50:
+                return False
+        
+        return True
+    
+    async def _save_expert(self, expert: ExpertDefinition):
+        """保存专家定义"""
+        expert_file = self.experts_dir / f"{expert.id}.json"
+        with open(expert_file, 'w', encoding='utf-8') as f:
+            json.dump(asdict(expert), f, indent=2, ensure_ascii=False)
+        
+        # 更新专家索引
+        await self._update_expert_index()
+    
+    async def _update_expert_index(self):
+        """更新专家索引"""
+        index_file = self.experts_dir / "index.json"
+        index = {
+            expert_id: {
+                "name": expert.name,
+                "description": expert.description,
+                "capabilities": expert.capabilities,
+                "status": expert.status,
+                "created_at": expert.created_at
+            }
+            for expert_id, expert in self.dynamic_experts.items()
+        }
+        
+        with open(index_file, 'w', encoding='utf-8') as f:
+            json.dump(index, f, indent=2, ensure_ascii=False)
+    
+    def get_expert(self, expert_id: str) -> Optional[ExpertDefinition]:
+        """获取专家定义"""
+        # 先查动态专家
+        if expert_id in self.dynamic_experts:
+            return self.dynamic_experts[expert_id]
+        
+        # 再查预定义专家
+        if expert_id in self.builtin_experts:
+            return None  # 预定义专家不需要返回定义
+        
+        return None
+    
+    def list_experts(self) -> Dict[str, str]:
+        """列出所有可用专家"""
+        all_experts = dict(self.builtin_experts)
+        all_experts.update({
+            expert_id: expert.name
+            for expert_id, expert in self.dynamic_experts.items()
+            if expert.status == "active"
+        })
+        return all_experts
+    
+    async def create_agent(
+        self,
+        expert_id: str,
+        task_id: str,
+        workspace_dir: str = None
+    ) -> Optional[Agent]:
+        """
+        创建 Agent 实例
+        
+        参数:
+            expert_id: 专家 ID（预定义或动态）
+            task_id: 任务 ID
+            workspace_dir: 工作目录
+        
+        返回:
+            Agent 实例
+        """
+        # 检查是否是动态专家
+        if expert_id in self.dynamic_experts:
+            expert = self.dynamic_experts[expert_id]
+            
+            # 保存临时 Prompt 文件
+            prompt_file = self.experts_dir / f"{expert_id}_prompt.md"
+            with open(prompt_file, 'w', encoding='utf-8') as f:
+                f.write(expert.prompt_template)
+            
+            config = AgentConfig(
+                id=f"{expert_id}_{uuid.uuid4().hex[:8]}",
+                name=expert.name,
+                expert_type=expert_id,
+                backend="direct",
+                model="qwen3.5-plus",
+                prompt_file=str(prompt_file),
+                timeout=120
+            )
+            
+            agent = Agent(config, workspace_dir or str(self.workspace_dir))
+            agent.context.task_id = task_id
+            
+            return agent
+        
+        # 使用预定义专家
+        from .agent import create_agent as create_builtin_agent
+        return create_builtin_agent(expert_id, task_id, workspace_dir or str(self.workspace_dir))
+    
+    async def deprecate_expert(self, expert_id: str) -> bool:
+        """停用专家类型"""
+        if expert_id in self.dynamic_experts:
+            self.dynamic_experts[expert_id].status = "deprecated"
+            await self._save_expert(self.dynamic_experts[expert_id])
+            return True
+        return False
+
+
+# ========== 使用示例 ==========
+
+async def example_usage():
+    """使用示例"""
+    factory = DynamicAgentFactory()
+    
+    # 创建新专家类型
+    expert_id = await factory.create_expert_type(
+        name="financial_analyst",
+
+"""
+Agent 运行时抽象层
+
+支持多种运行时实现，可动态切换
+"""
+
+from abc import ABC, abstractmethod
+from typing import Optional, Dict, Any, Type
+from dataclasses import dataclass
+import importlib
+
+
+@dataclass
+class RuntimeInfo:
+    """运行时信息"""
+    name: str
+    description: str
+    version: str
+    capabilities: Dict[str, bool]
+
+
+# ========== 运行时抽象基类 ==========
+
+class AgentRuntime(ABC):
+    """Agent 运行时抽象基类"""
+    
+    @staticmethod
+    @abstractmethod
+    def get_info() -> RuntimeInfo:
+        """获取运行时信息"""
+        pass
+    
+    @abstractmethod
+    async def initialize(self, config: Dict[str, Any]) -> None:
+        """初始化运行时"""
+        pass
+    
+    @abstractmethod
+    async def execute(
+        self,
+        task: str,
+        context: Dict[str, Any],
+        config: Dict[str, Any]
+    ) -> str:
+        """执行任务"""
+        pass
+    
+    @abstractmethod
+    async def cleanup(self) -> None:
+        """清理资源"""
+        pass
+    
+    @abstractmethod
+    def supports_tool_calling(self) -> bool:
+        """是否支持工具调用"""
+        pass
+
+
+# ========== 运行时注册表 ==========
+
+class RuntimeRegistry:
+    """运行时注册表"""
+    
+    _runtimes: Dict[str, Type[AgentRuntime]] = {}
+    
+    @classmethod
+    def register(cls, name: str):
+        """注册运行时"""
+        def decorator(runtime_class: Type[AgentRuntime]):
+            cls._runtimes[name] = runtime_class
+            return runtime_class
+        return decorator
+    
+    @classmethod
+    def get(cls, name: str) -> Optional[Type[AgentRuntime]]:
+        """获取运行时类"""
+        return cls._runtimes.get(name)
+    
+    @classmethod
+    def list_runtimes(cls) -> Dict[str, RuntimeInfo]:
+        """列出所有可用运行时"""
+        return {
+            name: runtime_class.get_info()
+            for name, runtime_class in cls._runtimes.items()
+        }
+    
+    @classmethod
+    def create(cls, name: str, **kwargs) -> AgentRuntime:
+        """创建运行时实例"""
+        runtime_class = cls.get(name)
+        if not runtime_class:
+            raise ValueError(f"未知运行时：{name}")
+        return runtime_class(**kwargs)
+
+
+# ========== 运行时管理器 ==========
+
+class RuntimeManager:
+    """运行时管理器"""
+    
+    def __init__(self, default_runtime: str = "direct"):
+        self.default_runtime = default_runtime
+        self.current_runtime: Optional[AgentRuntime] = None
+        self.runtime_configs: Dict[str, Dict] = {}
+    
+    def register_runtime(
+        self,
+        name: str,
+        config: Dict[str, Any],
+        runtime_class: Type[AgentRuntime]
+    ):
+        """注册运行时配置"""
+        RuntimeRegistry.register(name)(runtime_class)
+        self.runtime_configs[name] = config
+    
+    async def switch_runtime(self, runtime_name: str = None) -> AgentRuntime:
+        """切换运行时"""
+        name = runtime_name or self.default_runtime
+        
+        # 清理当前运行时
+        if self.current_runtime:
+            await self.current_runtime.cleanup()
+        
+        # 创建新运行时
+        runtime_class = RuntimeRegistry.get(name)
+        if not runtime_class:
+            raise ValueError(f"未知运行时：{name}")
+        
+        self.current_runtime = runtime_class()
+        config = self.runtime_configs.get(name, {})
+        await self.current_runtime.initialize(config)
+        
+        print(f"🔄 已切换运行时：{name}")
+        
+        return self.current_runtime
+    
+    async def get_runtime(self) -> AgentRuntime:
+        """获取当前运行时"""
+        if not self.current_runtime:
+            await self.switch_runtime()
+        return self.current_runtime
+    
+    async def execute(
+        self,
+        task: str,
+        context: Dict[str, Any] = None,
+        config: Dict[str, Any] = None
+    ) -> str:
+        """使用当前运行时执行任务"""
+        runtime = await self.get_runtime()
+        return await runtime.execute(
+            task=task,
+            context=context or {},
+            config=config or {}
+        )
+    
+    def list_available_runtimes(self) -> Dict[str, RuntimeInfo]:
+        """列出可用运行时"""
+        return RuntimeRegistry.list_runtimes()
+
+
+# ========== 运行时工厂 ==========
+
+def create_runtime_manager(default_runtime: str = "direct") -> RuntimeManager:
+    """创建运行时管理器"""
+    manager = RuntimeManager(default_runtime)
+    
+    # 注册 Direct LLM 运行时
+    from .agent import DirectLLMRuntime
+    manager.register_runtime(
+        "direct",
+        {
+            "api_key": "sk-sp-de6e887faf1f49acbad120766050fdd9",
+            "base_url": "https://coding.dashscope.aliyuncs.com/v1",
+            "model": "qwen3.5-plus"
+        },
+        DirectLLMRuntime
+    )
+    
+    # 注册 AutoGen 运行时
+    try:
+        from .autogen_integration import AutoGenRuntime
+        manager.register_runtime(
+            "autogen",
+            {
+                "model": "qwen3.5-plus",
+                "api_key": "sk-sp-de6e887faf1f49acbad120766050fdd9",
+                "base_url": "https://coding.dashscope.aliyuncs.com/v1"
+            },
+            AutoGenRuntime
+        )
+    except ImportError:
+        print("⚠️ AutoGen 运行时不可用")
+    
+    # 注册 OpenClaw 运行时
+    try:
+        from .openclaw_runtime import OpenClawRuntime
+        manager.register_runtime(
+            "openclaw",
+            {
+                "workspace": "/home/hung/.openclaw/workspace"
+            },
+            OpenClawRuntime
+        )
+    except ImportError:
+        print("⚠️ OpenClaw 运行时不可用")
+    
+    return manager
+
+
+# ========== 使用示例 ==========
+
+async def example_usage():
+    """使用示例"""
+    print("\n" + "="*60)
+    print("🧪 运行时切换示例")
+    print("="*60)
+    
+    # 创建管理器
+    manager = create_runtime_manager(default_runtime="direct")
+    
+    # 列出可用运行时
+    print("\n可用运行时:")
+    runtimes = manager.list_available_runtimes()
+    for name, info in runtimes.items():
+        print(f"  {name}: {info.description}")
+    
+    # 使用 Direct 运行时
+    print("\n1. 使用 Direct 运行时")
+    manager.switch_runtime("direct")
+    result = await manager.execute("用 10 个字回答你好")
+    print(f"结果：{result[:50]}")
+    
+    # 切换到 AutoGen 运行时
+    print("\n2. 切换到 AutoGen 运行时")
+    try:
+        await manager.switch_runtime("autogen")
+        result = await manager.execute("用 10 个字回答你好")
+        print(f"结果：{result[:50]}")
+    except Exception as e:
+        print(f"AutoGen 不可用：{e}")
+    
+    print("\n" + "="*60)
+    print("示例完成")
+    print("="*60)
+
+
+if __name__ == "__main__":
+    import asyncio
+    asyncio.run(example_usage())
+
+"""
+A2A 协作增强模块
+
+支持 Agent 间自主通信和协作
+"""
+
+import asyncio
+import json
+import uuid
+from pathlib import Path
+from datetime import datetime
+from typing import Optional, Dict, List, Any
+from dataclasses import dataclass, field, asdict
+from enum import Enum
+
+from .agent import AutoGenAgent as Agent, AgentContext, ExecutionResult
+from .dynamic_factory import DynamicAgentFactory
+
+
+class MessageType(Enum):
+    """消息类型"""
+    DIRECT = "direct"              # 点对点
+    BROADCAST = "broadcast"        # 广播
+    COLLABORATION_REQUEST = "collaboration_request"     # 协作请求
+    COLLABORATION_RESPONSE = "collaboration_response"   # 协作响应
+    TASK_DELEGATION = "task_delegation"                 # 任务委托
+    INFORMATION_SHARE = "information_share"             # 信息共享
+
+
+class CollaborationStatus(Enum):
+    """协作状态"""
+    PENDING = "pending"      # 待响应
+    ACCEPTED = "accepted"    # 已接受
+    REJECTED = "rejected"    # 已拒绝
+    COUNTER_OFFER = "counter_offer"  # 反提议
+    COMPLETED = "completed"  # 已完成
+    CANCELLED = "cancelled"  # 已取消
+
+
+@dataclass
+class CollaborationMessage:
+    """协作消息"""
+    id: str = field(default_factory=lambda: f"msg_{uuid.uuid4().hex[:12]}")
+    type: MessageType = MessageType.DIRECT
+    from_agent: str = ""
+    to_agent: str = ""  # 目标 Agent ID，"*" 表示广播
+    to_expert_type: str = ""  # 目标专家类型
+    subject: str = ""
+    content: str = ""
+    
+    # 协作相关
+    collaboration_type: Optional[str] = None  # request | accept | reject | counter_offer
+    collaboration_id: Optional[str] = None  # 协作会话 ID
+    collaboration_status: CollaborationStatus = CollaborationStatus.PENDING
+    
+    # 任务分工
+    division_of_work: Optional[Dict[str, str]] = None
+    
+    # 时间和承诺
+    time_commitment: int = 300  # 秒
+    deadline: Optional[float] = None
+    
+    # 元数据
+    timestamp: float = field(default_factory=datetime.now().timestamp)
+    ttl: int = 3600  # 生存时间
+    correlation_id: Optional[str] = None  # 请求 - 响应关联
+    
+    # 附件
+    attachments: List[Dict[str, Any]] = field(default_factory=list)
+    
+    def to_dict(self) -> Dict:
+        """转换为字典"""
+        data = asdict(self)
+        data['collaboration_status'] = self.collaboration_status.value
+        data['type'] = self.type.value
+        return data
+    
+    @classmethod
+    def from_dict(cls, data: Dict) -> 'CollaborationMessage':
+        """从字典创建"""
+        if 'collaboration_status' in data:
+            data['collaboration_status'] = CollaborationStatus(data['collaboration_status'])
+        if 'type' in data:
+            data['type'] = MessageType(data['type'])
+        return cls(**data)
+
+
+@dataclass
+class CollaborationSession:
+    """协作会话"""
+    id: str
+    initiator: str  # 发起者
+    participants: List[str]  # 参与者
+    task_description: str
+    status: CollaborationStatus = CollaborationStatus.PENDING
+    division_of_work: Dict[str, str] = field(default_factory=dict)
+    results: Dict[str, str] = field(default_factory=dict)
+    created_at: float = field(default_factory=datetime.now().timestamp)
+    updated_at: float = field(default_factory=datetime.now().timestamp)
+
+
+class A2ACollaborationHub:
+    """A2A 协作中心"""
+    
+    def __init__(self, workspace_dir: str = None):
+        self.workspace_dir = Path(workspace_dir) or Path("/home/hung/.openclaw/workspace")
+        self.message_queue_dir = self.workspace_dir / "multi-agent-system" / "memory" / "messages"
+        self.collaboration_dir = self.workspace_dir / "multi-agent-system" / "memory" / "collaborations"
+        
+        for d in [self.message_queue_dir, self.collaboration_dir]:
+            d.mkdir(parents=True, exist_ok=True)
+        
+        # 协作会话管理
+        self.sessions: Dict[str, CollaborationSession] = {}
+        
+        # Agent 工厂
+        self.agent_factory = DynamicAgentFactory(str(self.workspace_dir))
+        
+        # 消息订阅
+        self.subscriptions: Dict[str, List[callable]] = {}
+        
+        # 加载现有会话
+        self._load_collaborations()
+    
+    def _load_collaborations(self):
+        """加载现有协作会话"""
+        for session_file in self.collaboration_dir.glob("*.json"):
+            try:
+                with open(session_file, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                    session = CollaborationSession(**data)
+                    if session.status in [CollaborationStatus.PENDING, CollaborationStatus.ACCEPTED]:
+                        self.sessions[session.id] = session
+            except Exception as e:
+                print(f"⚠️ 加载协作会话 {session_file} 失败：{e}")
+    
+    async def send_message(self, message: CollaborationMessage) -> bool:
+        """发送消息"""
+        # 写入消息队列
+        inbox_file = self.message_queue_dir / f"{message.to_agent}.jsonl"
+        
+        with open(inbox_file, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(message.to_dict(), ensure_ascii=False) + "\n")
+        
+        # 触发订阅回调
+        if message.to_expert_type in self.subscriptions:
+            for callback in self.subscriptions[message.to_expert_type]:
+                await callback(message)
+        
+        return True
+    
+    async def receive_messages(
+        self,
+        agent_id: str,
+        timeout: float = 5.0
+    ) -> List[CollaborationMessage]:
+        """接收消息"""
+        import time
+        inbox_file = self.message_queue_dir / f"{agent_id}.jsonl"
+        
+        messages = []
+        start_time = time.time()
+        
+        while time.time() - start_time < timeout:
+            if inbox_file.exists():
+                with open(inbox_file, 'r', encoding='utf-8') as f:
+                    lines = f.readlines()
+                
+                if lines:
+                    for line in lines:
+                        try:
+                            data = json.loads(line.strip())
+                            msg = CollaborationMessage.from_dict(data)
+                            messages.append(msg)
+                        except:
+                            continue
+                    
+                    # 清空收件箱
+                    with open(inbox_file, 'w', encoding='utf-8') as f:
+                        pass
+                    
+                    return messages
+            
+            await asyncio.sleep(0.1)
+        
+        return messages
+    
+    async def request_collaboration(
+        self,
+        from_agent: str,
+        to_expert_type: str,
+        task_description: str,
+        required_capabilities: List[str] = None,
+        time_commitment: int = 300
+    ) -> str:
+        """
+        请求协作
+        
+        参数:
+            from_agent: 发起者 Agent ID
+            to_expert_type: 目标专家类型
+            task_description: 任务描述
+            required_capabilities: 所需能力
+            time_commitment: 时间承诺（秒）
+        
+        返回:
+            str: 协作会话 ID
+        """
+        # 创建协作会话
+        session_id = f"collab_{uuid.uuid4().hex[:12]}"
+        
+        session = CollaborationSession(
+            id=session_id,
+            initiator=from_agent,
+            participants=[from_agent],
+            task_description=task_description
+        )
+        
+        self.sessions[session_id] = session
+        
+        # 构建协作请求消息
+        message = CollaborationMessage(
+            type=MessageType.COLLABORATION_REQUEST,
+            from_agent=from_agent,
+            to_expert_type=to_expert_type,
+            to_agent="*",  # 广播给该类型的所有 Agent
+            subject=f"协作请求：{task_description[:50]}",
+            content=f"""
+## 协作请求
+
+**任务描述**: {task_description}
+{f'**所需能力**: {", ".join(required_capabilities)}' if required_capabilities else ''}
+**时间承诺**: {time_commitment}秒
+
+请确认是否接受此协作请求。
+""",
+            collaboration_type="request",
+            collaboration_id=session_id,
+            collaboration_status=CollaborationStatus.PENDING,
+            time_commitment=time_commitment,
+            deadline=datetime.now().timestamp() + time_commitment
+        )
+        
+        # 发送请求
+        await self.send_message(message)
+        
+        print(f"📤 协作请求已发送：{session_id}")
+        print(f"   目标专家：{to_expert_type}")
+        print(f"   任务：{task_description[:50]}...")
+        
+        return session_id
+    
+    async def respond_to_collaboration(
+        self,
+        session_id: str,
+        from_agent: str,
+        accept: bool,
+        counter_proposal: str = None
+    ) -> bool:
+        """
+        响应协作请求
+        
+        参数:
+            session_id: 协作会话 ID
+            from_agent: 响应者 Agent ID
+            accept: 是否接受
+            counter_proposal: 反提议（可选）
+        """
+        if session_id not in self.sessions:
+            return False
+        
+        session = self.sessions[session_id]
+        
+        # 更新会话
+        if accept:
+            session.status = CollaborationStatus.ACCEPTED
+            session.participants.append(from_agent)
+        else:
+            session.status = CollaborationStatus.REJECTED
+        
+        session.updated_at = datetime.now().timestamp()
+        
+        # 构建响应消息
+        status = CollaborationStatus.ACCEPTED if accept else CollaborationStatus.REJECTED
+        message = CollaborationMessage(
+            type=MessageType.COLLABORATION_RESPONSE,
+            from_agent=from_agent,
+            to_agent=session.initiator,
+            subject=f"协作响应：{session.task_description[:50]}",
+            content=f"{'接受' if accept else '拒绝'}协作请求" + (f"\n\n反提议：{counter_proposal}" if counter_proposal else ""),
+            collaboration_type="response",
+            collaboration_id=session_id,
+            collaboration_status=status
+        )
+        
+        await self.send_message(message)
+        
+        # 保存会话
+        await self._save_session(session)
+        
+        print(f"📥 协作响应已发送：{'接受' if accept else '拒绝'}")
+        
+        return True
+    
+    async def delegate_task(
+        self,
+        session_id: str,
+        to_agent: str,
+        task_description: str,
+        division: str
+    ) -> bool:
+        """
+        委托任务
+        
+        参数:
+            session_id: 协作会话 ID
+            to_agent: 被委托者
+            task_description: 任务描述
+            division: 分工说明
+        """
+        if session_id 
+"""
+任务编排器模块
+
+负责任务分解、Agent 调度、执行监控
+"""
+
+import asyncio
+import json
+import yaml
+from pathlib import Path
+from datetime import datetime
+from typing import Optional, Dict, List, Any
+from dataclasses import dataclass, field, asdict
+from enum import Enum
+import uuid
+
+from .agent import Agent, AgentConfig, AgentContext, ExecutionResult, create_agent
+from .dynamic_factory import DynamicAgentFactory
+from .collaboration import A2ACollaborationHub, AutonomousAgent
+from .memory import MemoryManager
+from .self_correction import SelfCorrectionLoop, execute_with_self_correction
+
+
+class TaskStatus(Enum):
+    """任务状态"""
+    PENDING = "pending"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+@dataclass
+class TaskStep:
+    """任务步骤"""
+    step_index: int
+    expert_type: str
+    description: str
+    output_name: str
+    status: str = "pending"
+    result: Optional[str] = None
+    error: Optional[str] = None
+    started_at: Optional[float] = None
+    completed_at: Optional[float] = None
+
+
+@dataclass
+class TaskPlan:
+    """任务计划"""
+    task_id: str
+    description: str
+    steps: List[TaskStep] = field(default_factory=list)
+    status: TaskStatus = TaskStatus.PENDING
+    created_at: float = field(default_factory=datetime.now().timestamp)
+    completed_at: Optional[float] = None
+    result: Optional[str] = None
+    error: Optional[str] = None
+
+
+class Orchestrator:
+    """任务编排器"""
+    
+    def __init__(
+        self,
+        workspace_dir: str = None,
+        config_file: str = None
+    ):
+        self.workspace_dir = Path(workspace_dir) if workspace_dir else Path("/home/hung/.openclaw/workspace")
+        self.config_file = Path(config_file) if config_file else None
+        
+        self.tasks: Dict[str, TaskPlan] = {}
+        self.agents: Dict[str, Agent] = {}
+        
+        # 记忆系统
+        self.memory = MemoryManager(str(self.workspace_dir))
+        
+        # 自纠错系统
+        self.self_correction = SelfCorrectionLoop(str(self.workspace_dir))
+        
+        # 加载配置
+        self.config = self._load_config()
+    
+    def _load_config(self) -> Dict:
+        """加载配置"""
+        if self.config_file and self.config_file.exists():
+            with open(self.config_file, 'r', encoding='utf-8') as f:
+                return yaml.safe_load(f)
+        
+        # 默认配置
+        default_config = {
+            "llm": {
+                "default_model": "CodingPlan/glm-5"
+            },
+            "agents": {
+                "max_concurrent": 5,
+                "timeout": 600
+            }
+        }
+        
+        return default_config
+    
+    async def submit_task(self, description: str) -> str:
+        """
+        提交任务
+        
+        参数:
+            description: 任务描述
+        
+        返回:
+            task_id: 任务 ID
+        """
+        task_id = f"task_{uuid.uuid4().hex[:12]}"
+        
+        task = TaskPlan(
+            task_id=task_id,
+            description=description
+        )
+        
+        self.tasks[task_id] = task
+        
+        # 初始化记忆
+        self.memory.init_task(task_id, description)
+        
+        # 保存任务状态
+        await self._save_task_state(task)
+        
+        print(f"📋 任务已创建：{task_id}")
+        print(f"描述：{description}")
+        
+        return task_id
+    
+    async def plan_task(self, task_id: str) -> TaskPlan:
+        """
+        规划任务（使用 LLM 分解）
+        
+        参数:
+            task_id: 任务 ID
+        
+        返回:
+            TaskPlan: 任务计划
+        """
+        task = self.tasks.get(task_id)
+        if not task:
+            raise ValueError(f"任务不存在：{task_id}")
+        
+        print(f"\n🔍 正在规划任务...")
+        
+        # 创建规划 Agent
+        planner = create_agent("planner", task_id, str(self.workspace_dir))
+        await planner.initialize()
+        
+        # 构建分解提示
+        prompt = f"""请将以下任务分解为可执行的步骤：
+
+任务：{task.description}
+
+要求:
+1. 每个步骤必须是具体可执行的动作
+2. 指定每个步骤需要的专家类型（researcher/coder/writer/reviewer）
+3. 定义每个步骤的预期输出
+
+输出格式（JSON）：
+{{
+    "steps": [
+        {{"expert": "researcher", "task": "...", "output": "..."}},
+        {{"expert": "writer", "task": "...", "output": "..."}}
+    ]
+}}"""
+        
+        try:
+            # 调用 LLM 分解
+            result = await planner.execute(prompt)
+            
+            if result.success:
+                # 解析 JSON
+                import re
+                json_match = re.search(r'\{.*\}', result.output, re.DOTALL)
+                if json_match:
+                    plan_data = json.loads(json_match.group())
+                    steps_data = plan_data.get("steps", [])
+                    
+                    # 创建步骤对象
+                    for i, step_data in enumerate(steps_data, 1):
+                        step = TaskStep(
+                            step_index=i,
+                            expert_type=step_data.get("expert", "researcher"),
+                            description=step_data.get("task", ""),
+                            output_name=step_data.get("output", f"step_{i}.md")
+                        )
+                        task.steps.append(step)
+                    
+                    print(f"分解为 {len(task.steps)} 个步骤")
+                else:
+                    # 解析失败，创建默认单步计划
+                    task.steps.append(TaskStep(
+                        step_index=1,
+                        expert_type="researcher",
+                        description=task.description,
+                        output_name="result.md"
+                    ))
+            else:
+                # LLM 调用失败，使用默认计划
+                task.steps.append(TaskStep(
+                    step_index=1,
+                    expert_type="researcher",
+                    description=task.description,
+                    output_name="result.md"
+                ))
+        
+        except Exception as e:
+            print(f"规划失败：{e}，使用默认计划")
+            task.steps.append(TaskStep(
+                step_index=1,
+                expert_type="researcher",
+                description=task.description,
+                output_name="result.md"
+            ))
+        
+        finally:
+            await planner.cleanup()
+        
+        # 保存计划
+        await self._save_task_state(task)
+        
+        return task
+    
+    async def execute_task(self, task_id: str) -> str:
+        """
+        执行任务
+        
+        参数:
+            task_id: 任务 ID
+        
+        返回:
+            str: 执行结果
+        """
+        task = self.tasks.get(task_id)
+        if not task:
+            raise ValueError(f"任务不存在：{task_id}")
+        
+        if not task.steps:
+            await self.plan_task(task_id)
+        
+        print(f"\n⚙️  开始执行任务...")
+        
+        task.status = TaskStatus.RUNNING
+        await self._save_task_state(task)
+        
+        previous_results = []
+        
+        for step in task.steps:
+            print(f"\n📍 执行步骤 {step.step_index}/{len(task.steps)}: {step.expert_type} - {step.description[:50]}...")
+            
+            # 创建 Agent
+            agent = create_agent(step.expert_type, task_id, str(self.workspace_dir))
+            await agent.initialize()
+            
+            # 构建上下文
+            context = AgentContext(
+                task_id=task_id,
+                step_index=step.step_index,
+                previous_results=previous_results
+            )
+            
+            # 执行步骤（带自纠错）
+            step.started_at = datetime.now().timestamp()
+            
+            # 使用自纠错执行包装器
+            result = await execute_with_self_correction(
+                agent=agent,
+                task=step.description,
+                context=context,
+                self_correction=self.self_correction,
+                task_id=task_id,
+                step_index=step.step_index
+            )
+            
+            step.completed_at = datetime.now().timestamp()
+            
+            if result.success:
+                step.status = "completed"
+                step.result = result.output
+                previous_results.append(result.output)
+                
+                # 保存步骤结果（双重保存：文件 + 记忆系统）
+                await self._save_step_result(task_id, step)
+                self.memory.add_step_result(
+                    task_id, 
+                    step.step_index, 
+                    step.expert_type, 
+                    result.output
+                )
+                
+                # 保存纠正经验（如果有重试）
+                if result.attempts > 1:
+                    self.memory.save_lesson(
+                        task_id,
+                        f"步骤{step.step_index}经过{result.attempts}次尝试后成功：{step.description[:50]}...",
+                        tags=["self_correction", "retry_success"]
+                    )
+                
+                print(f"✅ 步骤 {step.step_index} 完成（尝试{result.attempts}次）")
+            else:
+                step.status = "failed"
+                step.error = result.error
+                task.status = TaskStatus.FAILED
+                task.error = f"步骤 {step.step_index} 失败：{result.error}"
+                
+                # 保存失败经验
+                self.memory.save_lesson(
+                    task_id,
+                    f"步骤{step.step_index}失败：{step.description[:50]}... 错误：{result.error[:200]}",
+                    tags=["self_correction", "failure"]
+                )
+                
+                await self._save_task_state(task)
+                
+                print(f"❌ 步骤 {step.step_index} 失败：{result.error}")
+                return task.error
+            
+            await agent.cleanup()
+        
+        # 任务完成
+        task.status = TaskStatus.COMPLETED
+        task.completed_at = datetime.now().timestamp()
+        task.result = previous_results[-1] if previous_results else ""
+        
+        # 保存任务经验到长期记忆
+        self.memory.save_lesson(
+            task_id,
+            f"任务完成：{task.description[:100]}... 共{len(task.steps)}个步骤",
+            tags=["completed", "task_summary"]
+        )
+        
+        await self._save_task_state(task)
+        
+        print(f"\n✅ 任务完成！结果保存在：{self.workspace_dir}/multi-agent-system/memory/tasks/{task_id}/result.md")
+  
+"""
+记忆系统模块
+
+提供三层记忆架构：
+- 短期记忆：当前任务的上下文 (内存)
+- 中期记忆：任务级持久化 (文件)
+- 长期记忆：跨任务学习 (向量/文件)
+
+MVP 版本：实现基础任务记忆和共享状态
+"""
+
+import json
+import yaml
+from pathlib import Path
+from datetime import datetime
+from typing import Optional, Dict, List, Any
+from dataclasses import dataclass, field, asdict
+import hashlib
+
+
+@dataclass
+class MemoryEntry:
+    """记忆条目"""
+    id: str
+    type: str  # "fact" | "decision" | "lesson" | "context"
+    content: str
+    task_id: Optional[str] = None
+    created_at: float = field(default_factory=datetime.now().timestamp)
+    tags: List[str] = field(default_factory=list)
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class TaskMemory:
+    """任务记忆"""
+    task_id: str
+    description: str
+    steps: List[Dict] = field(default_factory=list)
+    results: List[str] = field(default_factory=list)
+    decisions: List[str] = field(default_factory=list)
+    lessons: List[str] = field(default_factory=list)
+    created_at: float = field(default_factory=datetime.now().timestamp)
+    updated_at: Optional[float] = None
+
+
+class ShortTermMemory:
+    """短期记忆 - 内存中的任务上下文"""
+    
+    def __init__(self, max_size: int = 100):
+        self.max_size = max_size
+        self.contexts: Dict[str, Dict[str, Any]] = {}
+    
+    def set(self, task_id: str, key: str, value: Any):
+        """设置上下文值"""
+        if task_id not in self.contexts:
+            self.contexts[task_id] = {}
+        
+        self.contexts[task_id][key] = value
+        
+        # 清理旧上下文
+        if len(self.contexts) > self.max_size:
+            oldest = min(self.contexts.keys(), 
+                        key=lambda k: self.contexts[k].get('_updated_at', 0))
+            del self.contexts[oldest]
+    
+    def get(self, task_id: str, key: str, default: Any = None) -> Any:
+        """获取上下文值"""
+        return self.contexts.get(task_id, {}).get(key, default)
+    
+    def get_all(self, task_id: str) -> Dict[str, Any]:
+        """获取任务的所有上下文"""
+        return self.contexts.get(task_id, {})
+    
+    def clear(self, task_id: str):
+        """清理任务上下文"""
+        if task_id in self.contexts:
+            del self.contexts[task_id]
+    
+    def clear_all(self):
+        """清理所有上下文"""
+        self.contexts.clear()
+
+
+class MediumTermMemory:
+    """中期记忆 - 任务级持久化"""
+    
+    def __init__(self, storage_dir: str = None):
+        self.storage_dir = Path(storage_dir) if storage_dir else Path(
+            "/home/hung/.openclaw/workspace/multi-agent-system/memory/tasks"
+        )
+        self.storage_dir.mkdir(parents=True, exist_ok=True)
+    
+    def save_task(self, task_memory: TaskMemory):
+        """保存任务记忆"""
+        task_dir = self.storage_dir / task_memory.task_id
+        task_dir.mkdir(parents=True, exist_ok=True)
+        
+        task_memory.updated_at = datetime.now().timestamp()
+        
+        memory_file = task_dir / "memory.json"
+        with open(memory_file, 'w', encoding='utf-8') as f:
+            json.dump(asdict(task_memory), f, indent=2, ensure_ascii=False)
+    
+    def load_task(self, task_id: str) -> Optional[TaskMemory]:
+        """加载任务记忆"""
+        memory_file = self.storage_dir / task_id / "memory.json"
+        
+        if not memory_file.exists():
+            return None
+        
+        with open(memory_file, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+            return TaskMemory(**data)
+    
+    def list_tasks(self) -> List[str]:
+        """列出所有任务 ID"""
+        return [d.name for d in self.storage_dir.iterdir() if d.is_dir()]
+    
+    def add_step(self, task_id: str, step: Dict):
+        """添加步骤记录"""
+        memory = self.load_task(task_id)
+        if memory:
+            memory.steps.append(step)
+            self.save_task(memory)
+    
+    def add_result(self, task_id: str, result: str):
+        """添加结果记录"""
+        memory = self.load_task(task_id)
+        if memory:
+            memory.results.append(result)
+            self.save_task(memory)
+    
+    def add_decision(self, task_id: str, decision: str):
+        """添加决策记录"""
+        memory = self.load_task(task_id)
+        if memory:
+            memory.decisions.append(decision)
+            self.save_task(memory)
+    
+    def add_lesson(self, task_id: str, lesson: str):
+        """添加经验教训"""
+        memory = self.load_task(task_id)
+        if memory:
+            memory.lessons.append(lesson)
+            self.save_task(memory)
+
+
+class LongTermMemory:
+    """长期记忆 - 跨任务学习"""
+    
+    def __init__(self, storage_dir: str = None):
+        self.storage_dir = Path(storage_dir) if storage_dir else Path(
+            "/home/hung/.openclaw/workspace/multi-agent-system/memory/shared"
+        )
+        self.storage_dir.mkdir(parents=True, exist_ok=True)
+        
+        self.entries_file = self.storage_dir / "entries.jsonl"
+        self.index_file = self.storage_dir / "index.json"
+        
+        self._load_index()
+    
+    def _load_index(self):
+        """加载索引"""
+        if self.index_file.exists():
+            with open(self.index_file, 'r', encoding='utf-8') as f:
+                self.index = json.load(f)
+        else:
+            self.index = {"entries": [], "tags": {}}
+    
+    def _save_index(self):
+        """保存索引"""
+        with open(self.index_file, 'w', encoding='utf-8') as f:
+            json.dump(self.index, f, indent=2, ensure_ascii=False)
+    
+    def add(self, entry: MemoryEntry):
+        """添加记忆条目"""
+        # 添加到 JSONL 文件
+        with open(self.entries_file, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(asdict(entry), ensure_ascii=False) + '\n')
+        
+        # 更新索引
+        self.index["entries"].append({
+            "id": entry.id,
+            "type": entry.type,
+            "created_at": entry.created_at,
+            "tags": entry.tags
+        })
+        
+        # 更新标签索引
+        for tag in entry.tags:
+            if tag not in self.index["tags"]:
+                self.index["tags"][tag] = []
+            self.index["tags"][tag].append(entry.id)
+        
+        self._save_index()
+    
+    def search(self, query: str = None, tags: List[str] = None, 
+               entry_type: str = None) -> List[MemoryEntry]:
+        """搜索记忆"""
+        results = []
+        
+        if not self.entries_file.exists():
+            return results
+        
+        with open(self.entries_file, 'r', encoding='utf-8') as f:
+            for line in f:
+                try:
+                    data = json.loads(line.strip())
+                    entry = MemoryEntry(**data)
+                    
+                    # 过滤
+                    if entry_type and entry.type != entry_type:
+                        continue
+                    
+                    if tags and not any(t in entry.tags for t in tags):
+                        continue
+                    
+                    if query and query.lower() not in entry.content.lower():
+                        continue
+                    
+                    results.append(entry)
+                except:
+                    continue
+        
+        return results
+    
+    def get_lessons(self, topic: str = None) -> List[str]:
+        """获取经验教训"""
+        entries = self.search(entry_type="lesson", query=topic)
+        return [e.content for e in entries]
+    
+    def get_decisions(self, topic: str = None) -> List[str]:
+        """获取历史决策"""
+        entries = self.search(entry_type="decision", query=topic)
+        return [e.content for e in entries]
+
+
+class MemoryManager:
+    """记忆管理器 - 统一管理三层记忆"""
+    
+    def __init__(self, workspace_dir: str = None):
+        self.workspace_dir = Path(workspace_dir) if workspace_dir else Path(
+            "/home/hung/.openclaw/workspace"
+        )
+        
+        self.short_term = ShortTermMemory()
+        self.medium_term = MediumTermMemory(
+            str(self.workspace_dir / "multi-agent-system" / "memory" / "tasks")
+        )
+        self.long_term = LongTermMemory(
+            str(self.workspace_dir / "multi-agent-system" / "memory" / "shared")
+        )
+    
+    def init_task(self, task_id: str, description: str):
+        """初始化任务记忆"""
+        task_memory = TaskMemory(
+            task_id=task_id,
+            description=description
+        )
+        self.medium_term.save_task(task_memory)
+        self.short_term.set(task_id, "_description", description)
+        self.short_term.set(task_id, "_created_at", datetime.now().timestamp())
+    
+    def add_step_result(self, task_id: str, step_index: int, 
+                       expert_type: str, result: str):
+        """添加步骤结果"""
+        # 中期记忆
+        self.medium_term.add_step(task_id, {
+            "step_index": step_index,
+            "expert_type": expert_type,
+            "result": result[:1000],  # 截断保存
+            "timestamp": datetime.now().timestamp()
+        })
+        self.medium_term.add_result(task_id, result)
+        
+        # 短期记忆
+        self.short_term.set(task_id, f"step_{step_index}_result", result)
+    
+    def save_decision(self, task_id: str, decision: str, tags: List[str] = None):
+        """保存决策"""
+        # 中期记忆
+        self.medium_term.add_decision(task_id, decision)
+        
+        # 长期记忆
+        entry = MemoryEntry(
+            id=f"dec_{task_id}_{len(decision)}",
+            type="decision",
+            content=decision,
+            task_id=task_id,
+            tags=tags or []
+        )
+        self.long_term.add(entry)
+    
+    def save_lesson(self, task_id: str, lesson: str, tags: List[str] = None):
+        """保存经验教训"""
+        # 中期记忆
+        self.medium_term.add_lesson(task_id, lesson)
+        
+        # 长期记忆
+        entry = MemoryEntry(
+            id=f"les_{task_id}_{len(lesson)}",
+            type="lesson",
+            content=lesson,
+            task_id=task_id,
+            tags=tags or []
+        )
+        self.long_term.add(entry)
+    
+    def get_task_context(self, task_id: str) -> Dict[str, Any]:
+        """获取任务完整上下文"""
+        # 从短期记忆获取
+        short_context = self.short_term.get_all(task_id)
+        
+        # 从中期记忆获取
+        task_memory = self.medium_term.load_task(task_id)
+        medium_context = {}
+"""
+统一日志系统
+
+提供结构化的日志记录功能
+"""
+
+import logging
+import sys
+import json
+from pathlib import Path
+from datetime import datetime
+from typing import Optional, Dict, Any
+import asyncio
+
+
+class ColoredFormatter(logging.Formatter):
+    """彩色日志格式化器"""
+    
+    COLORS = {
+        'DEBUG': '\033[36m',     # 青色
+        'INFO': '\033[32m',      # 绿色
+        'WARNING': '\033[33m',   # 黄色
+        'ERROR': '\033[31m',     # 红色
+        'CRITICAL': '\033[35m',  # 紫色
+    }
+    RESET = '\033[0m'
+    
+    def format(self, record):
+        color = self.COLORS.get(record.levelname, self.RESET)
+        record.levelname = f"{color}{record.levelname}{self.RESET}"
+        return super().format(record)
+
+
+class StructuredFormatter(logging.Formatter):
+    """结构化日志格式化器 (JSON)"""
+    
+    def format(self, record):
+        log_data = {
+            "timestamp": datetime.fromtimestamp(record.created).isoformat(),
+            "level": record.levelname,
+            "logger": record.name,
+            "message": record.getMessage(),
+            "module": record.module,
+            "function": record.funcName,
+            "line": record.lineno
+        }
+        
+        # 添加额外字段
+        if hasattr(record, 'task_id'):
+            log_data["task_id"] = record.task_id
+        if hasattr(record, 'agent_id'):
+            log_data["agent_id"] = record.agent_id
+        if hasattr(record, 'error_code'):
+            log_data["error_code"] = record.error_code
+        
+        # 异常信息
+        if record.exc_info:
+            log_data["exception"] = self.formatException(record.exc_info)
+        
+        return json.dumps(log_data, ensure_ascii=False)
+
+
+class LoggerManager:
+    """日志管理器"""
+    
+    _instance = None
+    _initialized = False
+    
+    def __new__(cls):
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+    
+    def __init__(self):
+        if LoggerManager._initialized:
+            return
+        
+        self.loggers: Dict[str, logging.Logger] = {}
+        self.log_dir: Optional[Path] = None
+        self.default_level = logging.INFO
+        
+        LoggerManager._initialized = True
+    
+    def configure(
+        self,
+        log_dir: str = None,
+        level: str = "INFO",
+        console: bool = True,
+        file: bool = True,
+        structured: bool = False,
+        colored: bool = True
+    ):
+        """
+        配置日志系统
+        
+        参数:
+            log_dir: 日志目录
+            level: 日志级别
+            console: 是否输出到控制台
+            file: 是否输出到文件
+            structured: 是否使用结构化日志 (JSON)
+            colored: 是否使用彩色日志
+        """
+        self.default_level = getattr(logging, level.upper())
+        
+        if log_dir:
+            self.log_dir = Path(log_dir)
+            self.log_dir.mkdir(parents=True, exist_ok=True)
+        
+        # 配置根日志器
+        root_logger = logging.getLogger()
+        root_logger.setLevel(self.default_level)
+        
+        # 清除已有处理器
+        root_logger.handlers = []
+        
+        # 控制台处理器
+        if console:
+            console_handler = logging.StreamHandler(sys.stdout)
+            console_handler.setLevel(self.default_level)
+            
+            if colored:
+                console_formatter = ColoredFormatter(
+                    '%(asctime)s | %(levelname)s | %(name)s | %(message)s',
+                    datefmt='%H:%M:%S'
+                )
+            else:
+                console_formatter = logging.Formatter(
+                    '%(asctime)s | %(levelname)s | %(name)s | %(message)s',
+                    datefmt='%Y-%m-%d %H:%M:%S'
+                )
+            
+            console_handler.setFormatter(console_formatter)
+            root_logger.addHandler(console_handler)
+        
+        # 文件处理器
+        if file and self.log_dir:
+            # 普通日志文件
+            log_file = self.log_dir / f"mas_{datetime.now().strftime('%Y%m%d')}.log"
+            file_handler = logging.FileHandler(log_file, encoding='utf-8')
+            file_handler.setLevel(self.default_level)
+            file_handler.setFormatter(logging.Formatter(
+                '%(asctime)s | %(levelname)s | %(name)s | %(message)s',
+                datefmt='%Y-%m-%d %H:%M:%S'
+            ))
+            root_logger.addHandler(file_handler)
+            
+            # 结构化日志文件 (JSON)
+            if structured:
+                json_file = self.log_dir / f"mas_{datetime.now().strftime('%Y%m%d')}.jsonl"
+                json_handler = logging.FileHandler(json_file, encoding='utf-8')
+                json_handler.setLevel(self.default_level)
+                json_handler.setFormatter(StructuredFormatter())
+                root_logger.addHandler(json_handler)
+            
+            # 错误日志文件
+            error_file = self.log_dir / f"mas_errors_{datetime.now().strftime('%Y%m%d')}.log"
+            error_handler = logging.FileHandler(error_file, encoding='utf-8')
+            error_handler.setLevel(logging.ERROR)
+            error_handler.setFormatter(logging.Formatter(
+                '%(asctime)s | %(levelname)s | %(name)s | %(message)s',
+                datefmt='%Y-%m-%d %H:%M:%S'
+            ))
+            root_logger.addHandler(error_handler)
+    
+    def get_logger(self, name: str) -> logging.Logger:
+        """
+        获取日志器
+        
+        参数:
+            name: 日志器名称
+        
+        返回:
+            logging.Logger
+        """
+        if name not in self.loggers:
+            self.loggers[name] = logging.getLogger(name)
+        
+        return self.loggers[name]
+    
+    def set_context(self, **kwargs):
+        """
+        设置日志上下文
+        
+        参数:
+            **kwargs: 上下文信息
+        """
+        # 使用 Filter 添加上下文
+        class ContextFilter(logging.Filter):
+            def __init__(self, context):
+                self.context = context
+            
+            def filter(self, record):
+                for key, value in self.context.items():
+                    setattr(record, key, value)
+                return True
+        
+        context_filter = ContextFilter(kwargs)
+        
+        for logger in self.loggers.values():
+            for handler in logger.handlers:
+                handler.addFilter(context_filter)
+
+
+# 全局日志管理器实例
+logger_manager = LoggerManager()
+
+
+# ========== 便捷函数 ==========
+
+def setup_logging(
+    log_dir: str = None,
+    level: str = "INFO",
+    **kwargs
+):
+    """
+    设置日志系统
+    
+    参数:
+        log_dir: 日志目录
+        level: 日志级别
+        **kwargs: 其他配置参数
+    """
+    logger_manager.configure(log_dir=log_dir, level=level, **kwargs)
+
+
+def get_logger(name: str) -> logging.Logger:
+    """
+    获取日志器
+    
+    参数:
+        name: 日志器名称
+    
+    返回:
+        logging.Logger
+    """
+    return logger_manager.get_logger(name)
+
+
+def set_log_context(**kwargs):
+    """
+    设置日志上下文
+    
+    参数:
+        **kwargs: 上下文信息
+    """
+    logger_manager.set_context(**kwargs)
+
+
+def log_execution(func):
+    """
+    装饰器：记录函数执行
+    
+    用法:
+        @log_execution
+        async def my_function(arg1, arg2):
+            ...
+    """
+    import functools
+    
+    @functools.wraps(func)
+    async def async_wrapper(*args, **kwargs):
+        logger = get_logger(func.__module__)
+        
+        logger.debug(f"开始执行 {func.__name__}")
+        start_time = datetime.now()
+        
+        try:
+            result = await func(*args, **kwargs)
+            duration = (datetime.now() - start_time).total_seconds()
+            logger.debug(f"{func.__name__} 执行完成，耗时 {duration:.2f}秒")
+            return result
+        except Exception as e:
+            duration = (datetime.now() - start_time).total_seconds()
+            logger.error(f"{func.__name__} 执行失败，耗时 {duration:.2f}秒，错误：{e}")
+            raise
+    
+    @functools.wraps(func)
+    def sync_wrapper(*args, **kwargs):
+        logger = get_logger(func.__module__)
+        
+        logger.debug(f"开始执行 {func.__name__}")
+        start_time = datetime.now()
+        
+        try:
+            result = func(*args, **kwargs)
+            duration = (datetime.now() - start_time).total_seconds()
+            logger.debug(f"{func.__name__} 执行完成，耗时 {duration:.2f}秒")
+            return result
+        except Exception as e:
+            duration = (datetime.now() - start_time).total_seconds()
+            logger.error(f"{func.__name__} 执行失败，耗时 {duration:.2f}秒，错误：{e}")
+            raise
+    
+    if asyncio.iscoroutinefunction(func):
+        return async_wrapper
+    else:
+        return sync_wrapper
+
+
+# ========== 自动初始化 ==========
+
+# 默认配置
+default_log_dir = "/home/hung/.openclaw/workspace/multi-agent-system/memory/logs"
+setup_logging(log_dir=default_log_dir, level="INFO", colored=True)
+
+
+# ========== 使用示例 ==========
+
+if __name__ == "__main__":
+    logger = get_logger("test")
+    
+    logger.debug("调试信息")
+    logger.info("普通信息")
+    logger.warning("警告信息")
+    logger.error("错误信息")
+    
+    # 设置上下文
+    set_log_context(task_id="task_001", agent_id="agent_001")
+    logger.info("带上下文的日志")
+    
+    # 使用装饰器
+    @log_execution
+    async def test_function(x, y):
+        await asyncio.sleep(0.1)
+        return x + y
+    
+    asyncio.run(test_function(1, 2))
+
+"""
+异常处理模块
+
+定义系统统一的异常类型
+"""
+
+
+class AgentSystemError(Exception):
+    """Agent 系统基础异常"""
+    def __init__(self, message: str, code: str = None, details: dict = None):
+        self.message = message
+        self.code = code or "UNKNOWN_ERROR"
+        self.details = details or {}
+        super().__init__(self.message)
+    
+    def to_dict(self) -> dict:
+        return {
+            "error": self.code,
+            "message": self.message,
+            "details": self.details
+        }
+
+
+# ========== Agent 相关异常 ==========
+
+class AgentError(AgentSystemError):
+    """Agent 错误"""
+    code = "AGENT_ERROR"
+
+
+class AgentInitializationError(AgentError):
+    """Agent 初始化失败"""
+    code = "AGENT_INIT_FAILED"
+
+
+class AgentExecutionError(AgentError):
+    """Agent 执行失败"""
+    code = "AGENT_EXEC_FAILED"
+
+
+class AgentTimeoutError(AgentError):
+    """Agent 执行超时"""
+    code = "AGENT_TIMEOUT"
+
+
+class AgentPoolExhaustedError(AgentError):
+    """Agent 池耗尽"""
+    code = "AGENT_POOL_EXHAUSTED"
+
+
+# ========== 任务相关异常 ==========
+
+class TaskError(AgentSystemError):
+    """任务错误"""
+    code = "TASK_ERROR"
+
+
+class TaskNotFoundError(TaskError):
+    """任务不存在"""
+    code = "TASK_NOT_FOUND"
+
+
+class TaskExecutionError(TaskError):
+    """任务执行失败"""
+    code = "TASK_EXEC_FAILED"
+
+
+class TaskTimeoutError(TaskError):
+    """任务超时"""
+    code = "TASK_TIMEOUT"
+
+
+class TaskDecompositionError(TaskError):
+    """任务分解失败"""
+    code = "TASK_DECOMPOSITION_FAILED"
+
+
+# ========== 上下文相关异常 ==========
+
+class ContextError(AgentSystemError):
+    """上下文错误"""
+    code = "CONTEXT_ERROR"
+
+
+class ContextNotFoundError(ContextError):
+    """上下文不存在"""
+    code = "CONTEXT_NOT_FOUND"
+
+
+class ContextExpiredError(ContextError):
+    """上下文已过期"""
+    code = "CONTEXT_EXPIRED"
+
+
+class ContextSnapshotError(ContextError):
+    """快照操作失败"""
+    code = "CONTEXT_SNAPSHOT_FAILED"
+
+
+# ========== 协作相关异常 ==========
+
+class CollaborationError(AgentSystemError):
+    """协作错误"""
+    code = "COLLABORATION_ERROR"
+
+
+class CollaborationTimeoutError(CollaborationError):
+    """协作超时"""
+    code = "COLLABORATION_TIMEOUT"
+
+
+class CollaborationRejectedError(CollaborationError):
+    """协作被拒绝"""
+    code = "COLLABORATION_REJECTED"
+
+
+# ========== 记忆相关异常 ==========
+
+class MemoryError(AgentSystemError):
+    """记忆系统错误"""
+    code = "MEMORY_ERROR"
+
+
+class MemoryNotFoundError(MemoryError):
+    """记忆数据不存在"""
+    code = "MEMORY_NOT_FOUND"
+
+
+class MemoryWriteError(MemoryError):
+    """记忆写入失败"""
+    code = "MEMORY_WRITE_FAILED"
+
+
+# ========== 配置相关异常 ==========
+
+class ConfigurationError(AgentSystemError):
+    """配置错误"""
+    code = "CONFIGURATION_ERROR"
+
+
+class ConfigurationValidationError(ConfigurationError):
+    """配置验证失败"""
+    code = "CONFIGURATION_VALIDATION_FAILED"
+
+
+class ConfigurationMissingError(ConfigurationError):
+    """配置缺失"""
+    code = "CONFIGURATION_MISSING"
+
+
+# ========== LLM 相关异常 ==========
+
+class LLMError(AgentSystemError):
+    """LLM 错误"""
+    code = "LLM_ERROR"
+
+
+class LLMTimeoutError(LLMError):
+    """LLM 调用超时"""
+    code = "LLM_TIMEOUT"
+
+
+class LLMAPIError(LLMError):
+    """LLM API 错误"""
+    code = "LLM_API_ERROR"
+
+
+class LLMAuthenticationError(LLMError):
+    """LLM 认证失败"""
+    code = "LLM_AUTH_FAILED"
+
+
+# ========== 资源相关异常 ==========
+
+class ResourceError(AgentSystemError):
+    """资源错误"""
+    code = "RESOURCE_ERROR"
+
+
+class ResourceExhaustedError(ResourceError):
+    """资源耗尽"""
+    code = "RESOURCE_EXHAUSTED"
+
+
+class DiskSpaceError(ResourceError):
+    """磁盘空间不足"""
+    code = "DISK_SPACE_INSUFFICIENT"
+
+
+# ========== 工具函数 ==========
+
+def handle_exception(e: Exception, context: str = None) -> dict:
+    """
+    处理异常，转换为统一格式
+    
+    参数:
+        e: 异常对象
+        context: 上下文信息
+    
+    返回:
+        dict: 标准化错误信息
+    """
+    if isinstance(e, AgentSystemError):
+        error_dict = e.to_dict()
+    else:
+        error_dict = {
+            "error": "INTERNAL_ERROR",
+            "message": str(e),
+            "details": {"type": type(e).__name__}
+        }
+    
+    if context:
+        error_dict["details"]["context"] = context
+    
+    return error_dict
+
+
+def raise_from_error(error_dict: dict):
+    """
+    从错误字典抛出异常
+    
+    参数:
+        error_dict: 错误信息字典
+    """
+    code = error_dict.get("error", "UNKNOWN_ERROR")
+    message = error_dict.get("message", "未知错误")
+    details = error_dict.get("details", {})
+    
+    # 根据 code 映射到具体异常类型
+    error_map = {
+        "AGENT_INIT_FAILED": AgentInitializationError,
+        "AGENT_EXEC_FAILED": AgentExecutionError,
+        "AGENT_TIMEOUT": AgentTimeoutError,
+        "TASK_NOT_FOUND": TaskNotFoundError,
+        "TASK_EXEC_FAILED": TaskExecutionError,
+        "CONTEXT_EXPIRED": ContextExpiredError,
+        "LLM_TIMEOUT": LLMTimeoutError,
+        "LLM_AUTH_FAILED": LLMAuthenticationError,
+        "CONFIGURATION_MISSING": ConfigurationMissingError,
+    }
+    
+    error_class = error_map.get(code, AgentSystemError)
+    raise error_class(message, code, details)
+
+#!/usr/bin/env python3
+"""
+系统监控指标
+
+提供 Prometheus 格式的监控指标导出
+"""
+
+import json
+import os
+import time
+from pathlib import Path
+from datetime import datetime
+from typing import Dict, Any
+
+
+class MetricsCollector:
+    """指标收集器"""
+    
+    def __init__(self, workspace_dir: str = None):
+        self.workspace_dir = Path(workspace_dir) if workspace_dir else Path("/home/hung/.openclaw/workspace")
+        self.metrics_dir = self.workspace_dir / "multi-agent-system" / "memory" / "metrics"
+        self.metrics_dir.mkdir(parents=True, exist_ok=True)
+        
+        # 指标数据
+        self.counters: Dict[str, int] = {}
+        self.gauges: Dict[str, float] = {}
+        self.histograms: Dict[str, list] = {}
+        self.start_time = time.time()
+    
+    def inc_counter(self, name: str, value: int = 1):
+        """增加计数器"""
+        self.counters[name] = self.counters.get(name, 0) + value
+    
+    def set_gauge(self, name: str, value: float):
+        """设置仪表值"""
+        self.gauges[name] = value
+    
+    def observe_histogram(self, name: str, value: float):
+        """观察直方图"""
+        if name not in self.histograms:
+            self.histograms[name] = []
+        self.histograms[name].append(value)
+    
+    def get_uptime(self) -> float:
+        """获取运行时间"""
+        return time.time() - self.start_time
+    
+    def export_prometheus(self) -> str:
+        """导出 Prometheus 格式"""
+        lines = []
+        
+        # 计数器
+        for name, value in self.counters.items():
+            lines.append(f"mas_{name} {value}")
+        
+        # 仪表
+        for name, value in self.gauges.items():
+            lines.append(f"mas_{name} {value}")
+        
+        # 直方图
+        for name, values in self.histograms.items():
+            if values:
+                avg = sum(values) / len(values)
+                lines.append(f"mas_{name}_count {len(values)}")
+                lines.append(f"mas_{name}_sum {sum(values)}")
+                lines.append(f"mas_{name}_avg {avg}")
+        
+        # 系统信息
+        lines.append(f"mas_uptime_seconds {self.get_uptime()}")
+        lines.append(f"mas_timestamp {time.time()}")
+        
+        return "\n".join(lines)
+    
+    def save_metrics(self):
+        """保存指标到文件"""
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        metrics_file = self.metrics_dir / f"metrics_{timestamp}.json"
+        
+        data = {
+            "timestamp": datetime.now().isoformat(),
+            "uptime": self.get_uptime(),
+            "counters": self.counters,
+            "gauges": self.gauges,
+            "histograms": {k: {"count": len(v), "sum": sum(v), "avg": sum(v)/len(v) if v else 0} 
+                          for k, v in self.histograms.items()}
+        }
+        
+        with open(metrics_file, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        
+        # 也保存 Prometheus 格式
+        prom_file = self.metrics_dir / f"metrics_{timestamp}.prom"
+        with open(prom_file, 'w', encoding='utf-8') as f:
+            f.write(self.export_prometheus())
+    
+    def get_system_metrics(self) -> Dict[str, Any]:
+        """获取系统指标"""
+        import psutil
+        
+        return {
+            "cpu_percent": psutil.cpu_percent(),
+            "memory_percent": psutil.virtual_memory().percent,
+            "disk_usage": psutil.disk_usage(str(self.workspace_dir)).percent,
+            "process_count": len(psutil.pids())
+        }
+
+
+# ========== 全局指标收集器 ==========
+
+_metrics_collector = None
+
+def get_collector() -> MetricsCollector:
+    """获取指标收集器"""
+    global _metrics_collector
+    if _metrics_collector is None:
+        _metrics_collector = MetricsCollector()
+    return _metrics_collector
+
+
+# ========== 装饰器 ==========
+
+def track_execution(metric_name: str = None):
+    """
+    跟踪函数执行
+    
+    用法:
+        @track_execution("my_function")
+        def my_function():
+            ...
+    """
+    def decorator(func):
+        import functools
+        
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            name = metric_name or func.__name__
+            collector = get_collector()
+            
+            start = time.time()
+            collector.inc_counter(f"{name}_calls")
+            
+            try:
+                result = func(*args, **kwargs)
+                collector.inc_counter(f"{name}_success")
+                return result
+            except Exception as e:
+                collector.inc_counter(f"{name}_errors")
+                raise
+            finally:
+                elapsed = time.time() - start
+                collector.observe_histogram(f"{name}_duration", elapsed)
+        
+        return wrapper
+    return decorator
+
+
+# ========== CLI ==========
+
+def cmd_status():
+    """显示指标状态"""
+    print("\n" + "="*60)
+    print("📊 系统监控指标")
+    print("="*60)
+    
+    collector = get_collector()
+    
+    # 系统指标
+    try:
+        system = collector.get_system_metrics()
+        print("\n系统资源:")
+        print(f"  CPU: {system['cpu_percent']:.1f}%")
+        print(f"  内存：{system['memory_percent']:.1f}%")
+        print(f"  磁盘：{system['disk_usage']:.1f}%")
+    except:
+        print("\n系统资源：无法获取")
+    
+    # 应用指标
+    print("\n应用指标:")
+    print(f"  运行时间：{collector.get_uptime():.0f}秒")
+    print(f"  计数器：{len(collector.counters)} 个")
+    print(f"  仪表：{len(collector.gauges)} 个")
+    print(f"  直方图：{len(collector.histograms)} 个")
+    
+    if collector.counters:
+        print("\n计数器:")
+        for name, value in list(collector.counters.items())[:5]:
+            print(f"  {name}: {value}")
+    
+    print("\n" + "="*60)
+
+
+def cmd_export():
+    """导出指标"""
+    collector = get_collector()
+    collector.save_metrics()
+    
+    print("\n" + "="*60)
+    print("✅ 指标已导出")
+    print("="*60)
+    print(f"目录：{collector.metrics_dir}")
+    
+    # 显示最新指标文件
+    metrics_files = sorted(collector.metrics_dir.glob("metrics_*.json"))
+    if metrics_files:
+        latest = metrics_files[-1]
+        print(f"最新文件：{latest.name}")
+        
+        with open(latest, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        
+        print(f"\n运行时间：{data.get('uptime', 0):.0f}秒")
+        print(f"计数器：{len(data.get('counters', {}))} 个")
+
+
+def main():
+    """主入口"""
+    import sys
+    
+    if len(sys.argv) < 2:
+        cmd_status()
+        return
+    
+    command = sys.argv[1]
+    
+    if command == "status":
+        cmd_status()
+    elif command == "export":
+        cmd_export()
+    else:
+        print(f"未知命令：{command}")
+        print("用法：python3 -m core.metrics [status|export]")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,15 @@
+{
+  "id": "snapshot_7b48de5725d7",
+  "task_id": "task_ec0ef3191b70",
+  "step_index": 1,
+  "context_summary": "",
+  "key_facts": [],
+  "previous_results": [
+    "stdout:  00:41:39 up 5 days, 21:12,  1 user,  load average: 0.04, 0.17, 0.36\n\nstderr: \ncode: 0"
+  ],
+  "shared_state": {},
+  "critical_info": {},
+  "important_info": {},
+  "timestamp": 1772469639.491569,
+  "ttl": 86400
+}

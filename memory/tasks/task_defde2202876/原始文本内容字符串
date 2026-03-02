@@ -1,0 +1,291 @@
+# 步骤 2
+
+**任务**: 通过 cat/read 命令读取文件完整内容
+
+**状态**: completed
+
+**结果**:
+
+# 📖 读取文件完整内容的多种方法
+
+以下是跨平台读取文件（如 `README.md`）完整内容的常用方法，涵盖 Linux/Unix、Windows 和 Python 脚本方案，并附有性能对比与最佳实践建议。
+
+---
+
+## 🐧 Linux / Unix / macOS
+
+### 方法 1：使用 `cat`（最常用）
+```bash
+# 读取完整内容
+cat README.md
+
+# 显示行号
+cat -n README.md
+
+# 显示非打印字符
+cat -A README.md
+
+# 压缩连续空行
+cat -s README.md
+
+# 读取多个文件
+cat README.md LICENSE.md
+
+# 追加内容到文件
+cat README.md >> output.txt
+```
+
+### 方法 2：使用 `less`（适合大文件）
+```bash
+# 分页查看，支持上下翻页
+less README.md
+
+# 常用快捷键
+# q - 退出
+# /keyword - 搜索
+# n - 下一个匹配
+# g - 跳到开头
+# G - 跳到结尾
+```
+
+### 方法 3：使用 `more`（基础分页）
+```bash
+more README.md
+```
+
+### 方法 4：使用 `head` / `tail`
+```bash
+# 查看前 10 行
+head README.md
+
+# 查看前 50 行
+head -n 50 README.md
+
+# 查看后 10 行
+tail README.md
+
+# 查看后 50 行
+tail -n 50 README.md
+
+# 实时跟踪文件变化
+tail -f README.md
+```
+
+### 方法 5：使用 `awk` / `sed`
+```bash
+# 使用 awk 读取
+awk '1' README.md
+
+# 使用 sed 读取
+sed -n '1,$p' README.md
+```
+
+---
+
+## 🪟 Windows
+
+### 方法 1：使用 `type`（CMD）
+```cmd
+# 读取完整内容
+type README.md
+
+# 带行号显示
+findstr /n "^" README.md
+```
+
+### 方法 2：使用 PowerShell
+```powershell
+# 读取完整内容
+Get-Content README.md
+
+# 简写形式
+cat README.md
+gc README.md
+type README.md
+
+# 读取为单行字符串
+Get-Content README.md -Raw
+
+# 指定编码
+Get-Content README.md -Encoding UTF8
+
+# 查看前 10 行
+Get-Content README.md -Head 10
+
+# 查看后 10 行
+Get-Content README.md -Tail 10
+```
+
+### 方法 3：使用 `more`（CMD/PowerShell）
+```cmd
+more README.md
+```
+
+---
+
+## 🐍 Python 读取文件
+
+### 方法 1：基础读取
+```python
+# 读取完整内容
+with open('README.md', 'r', encoding='utf-8') as f:
+    content = f.read()
+    print(content)
+```
+
+### 方法 2：逐行读取（节省内存）
+```python
+with open('README.md', 'r', encoding='utf-8') as f:
+    for line in f:
+        print(line, end='')
+```
+
+### 方法 3：读取所有行到列表
+```python
+with open('README.md', 'r', encoding='utf-8') as f:
+    lines = f.readlines()
+    for line in lines:
+        print(line, end='')
+```
+
+### 方法 4：使用 pathlib（现代 Python）
+```python
+from pathlib import Path
+
+# 读取完整内容
+content = Path('README.md').read_text(encoding='utf-8')
+print(content)
+
+# 读取所有行
+lines = Path('README.md').read_lines(encoding='utf-8')
+```
+
+### 方法 5：完整工具函数
+```python
+def read_file(filepath, encoding='utf-8', method='full'):
+    """
+    读取文件内容的通用函数
+    
+    Args:
+        filepath: 文件路径
+        encoding: 文件编码
+        method: 读取方式 ('full', 'lines', 'stream')
+    
+    Returns:
+        文件内容
+    """
+    from pathlib import Path
+    
+    path = Path(filepath)
+    
+    if not path.exists():
+        raise FileNotFoundError(f"文件不存在: {filepath}")
+    
+    if method == 'full':
+        return path.read_text(encoding=encoding)
+    elif method == 'lines':
+        return path.read_lines(encoding=encoding)
+    elif method == 'stream':
+        with open(path, 'r', encoding=encoding) as f:
+            return ''.join(f)
+    else:
+        raise ValueError(f"未知的读取方法: {method}")
+
+# 使用示例
+content = read_file('README.md')
+print(content)
+```
+
+---
+
+## 📊 性能对比
+
+| 方法 | 适用场景 | 内存占用 | 速度 | 推荐度 |
+|------|---------|---------|------|--------|
+| `cat` | 小文件 (<100MB) | 中 | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ |
+| `less` | 大文件查看 | 低 | ⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ |
+| `type` (Windows) | 小文件 | 中 | ⭐⭐⭐⭐ | ⭐⭐⭐⭐ |
+| `Get-Content` | PowerShell 环境 | 中 | ⭐⭐⭐⭐ | ⭐⭐⭐⭐ |
+| Python `read()` | 程序处理 | 高 | ⭐⭐⭐ | ⭐⭐⭐⭐ |
+| Python 逐行 | 大文件处理 | 低 | ⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ |
+
+---
+
+## 🎯 最佳实践建议
+
+### 1. 小文件（<10MB）
+```bash
+cat README.md
+```
+
+### 2. 大文件（>100MB）
+```bash
+less README.md
+# 或
+head -n 1000 README.md  # 只看前 1000 行
+```
+
+### 3. 需要处理内容
+```python
+with open('README.md', 'r', encoding='utf-8') as f:
+    content = f.read()
+    # 进行处理...
+```
+
+### 4. 跨平台脚本
+```bash
+#!/bin/bash
+# 检测操作系统并选择合适命令
+if [[ "$OSTYPE" == "msys" ]] || [[ "$OSTYPE" == "cygwin" ]]; then
+    type README.md
+else
+    cat README.md
+fi
+```
+
+### 5. 安全读取（Python）
+```python
+import os
+
+def safe_read_file(filepath, max_size=10*1024*1024):
+    """安全读取文件，限制最大大小"""
+    if os.path.getsize(filepath) > max_size:
+        raise ValueError(f"文件过大: {os.path.getsize(filepath)} bytes")
+    
+    with open(filepath, 'r', encoding='utf-8') as f:
+        return f.read()
+```
+
+---
+
+## ⚠️ 注意事项
+
+1. **编码问题**：始终指定编码（推荐 UTF-8）
+2. **文件大小**：大文件使用流式读取
+3. **权限检查**：确保有读取权限
+4. **路径安全**：验证文件路径防止目录遍历
+5. **异常处理**：捕获文件不存在的异常
+
+---
+
+## 🔍 快速参考
+
+```bash
+# Linux/Mac 最快方式
+cat README.md
+
+# Windows CMD 最快方式
+type README.md
+
+# Windows PowerShell 最快方式
+Get-Content README.md
+
+# Python 最快方式
+print(open('README.md').read())
+
+# 查看文件信息
+ls -lh README.md      # Linux/Mac
+dir README.md         # Windows
+```
+
+选择最适合你场景的方法即可！ 😊

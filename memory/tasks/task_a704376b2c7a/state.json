@@ -1,0 +1,55 @@
+{
+  "task_id": "task_a704376b2c7a",
+  "description": "列出 core 目录所有.py 文件",
+  "status": "failed",
+  "created_at": 1772485508.521224,
+  "completed_at": null,
+  "result": null,
+  "error": "步骤 1 失败：未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "确认 core 目录的绝对路径是否存在且可访问",
+      "output_name": "core 目录的绝对路径字符串（例如：/project/core）",
+      "status": "failed",
+      "result": null,
+      "error": "未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+      "started_at": 1772485629.540332,
+      "completed_at": 1772485636.062211
+    },
+    {
+      "step_index": 2,
+      "expert_type": "coder",
+      "description": "编写 Python 脚本递归遍历 core 目录，使用 os.walk 或 glob 模块收集所有.py 文件路径",
+      "output_name": "可执行的 Python 脚本代码（包含文件路径收集逻辑）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 3,
+      "expert_type": "coder",
+      "description": "执行脚本并生成.py 文件路径列表",
+      "output_name": "包含所有.py 文件绝对路径的列表（例如：['/project/core/main.py', '/project/core/utils.py']）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 4,
+      "expert_type": "reviewer",
+      "description": "验证文件列表是否完整且无遗漏，对比目录实际内容",
+      "output_name": "验证报告（确认列表准确性或指出缺失文件）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    }
+  ]
+}

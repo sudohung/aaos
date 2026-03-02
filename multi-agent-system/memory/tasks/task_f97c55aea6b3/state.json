@@ -1,0 +1,22 @@
+{
+  "task_id": "task_f97c55aea6b3",
+  "description": "执行 uptime 命令",
+  "status": "completed",
+  "created_at": 1772469777.375542,
+  "completed_at": 1772469816.147804,
+  "result": "stdout:  00:43:36 up 5 days, 21:14,  1 user,  load average: 0.15, 0.17, 0.34\n\nstderr: \ncode: 0",
+  "error": null,
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "coder",
+      "description": "使用 exec_command 工具执行 uptime 命令",
+      "output_name": "获取系统运行时间和负载信息",
+      "status": "completed",
+      "result": "stdout:  00:43:36 up 5 days, 21:14,  1 user,  load average: 0.15, 0.17, 0.34\n\nstderr: \ncode: 0",
+      "error": null,
+      "started_at": 1772469814.443157,
+      "completed_at": 1772469816.1475
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+# 步骤 1
+
+**任务**: 定位并读取 README.md 文件内容
+
+**状态**: completed
+
+**结果**:
+
+# ⚠️ 能力说明
+
+作为 AI 助手，我**无法直接访问您的本地文件系统**，因此不能直接定位或读取 README.md 文件。
+
+---
+
+## 🔧 您可以选择以下方式：
+
+### 方案一：手动提供内容
+将 README.md 文件的内容**复制粘贴**给我，我可以帮您：
+- 分析文档结构
+- 检查内容完整性
+- 提供优化建议
+- 解答相关问题
+
+### 方案二：使用命令行读取（本地操作）
+如果您在本地终端中，可使用以下命令读取文件：
+
+```bash
+# Linux/Mac
+cat README.md
+
+# Windows (PowerShell)
+Get-Content README.md
+
+# Windows (CMD)
+type README.md
+```
+
+### 方案三：使用代码读取
+```python
+# Python 示例
+with open('README.md', 'r', encoding='utf-8') as f:
+    content = f.read()
+    print(content)
+```
+
+```javascript
+// Node.js 示例
+const fs = require('fs');
+const content = fs.readFileSync('README.md', 'utf8');
+console.log(content);
+```
+
+---
+
+## 📋 README.md 通常包含的内容
+
+| 章节 | 说明 |
+|------|------|
+| 项目标题 | 项目名称和简介 |
+| 安装说明 | 如何安装和配置 |
+| 使用指南 | 基本使用方法 |
+| 贡献指南 | 如何参与贡献 |
+| 许可证 | 项目许可信息 |
+| 联系方式 | 维护者信息 |
+
+---
+
+**请告诉我您需要什么帮助？** 您可以粘贴文件内容，或说明您想完成的具体任务。

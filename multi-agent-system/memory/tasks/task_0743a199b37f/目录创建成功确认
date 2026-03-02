@@ -1,0 +1,11 @@
+# 步骤 2
+
+**任务**: 如果目录不存在，执行 mkdir -p 命令创建目录
+
+**状态**: completed
+
+**结果**:
+
+stdout: 
+stderr: 
+code: 0

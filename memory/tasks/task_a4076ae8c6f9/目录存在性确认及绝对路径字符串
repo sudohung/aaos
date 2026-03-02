@@ -1,0 +1,204 @@
+# 步骤 1
+
+**任务**: 验证当前工作目录下是否存在 'core' 目录并获取其绝对路径
+
+**状态**: completed
+
+**结果**:
+
+# 验证 'core' 目录存在性并获取绝对路径
+
+以下提供多种专业实现方案，涵盖 Python、Shell 及跨平台支持，适用于不同场景下的目录验证与路径获取需求。
+
+---
+
+## 方案一：Python 实现（推荐）
+
+### 基础版本
+```python
+import os
+from pathlib import Path
+
+def check_core_directory():
+    """检查当前工作目录下是否存在 'core' 目录"""
+    current_dir = Path.cwd()
+    core_path = current_dir / 'core'
+    
+    if core_path.exists() and core_path.is_dir():
+        print(f"✓ 'core' 目录存在")
+        print(f"绝对路径: {core_path.resolve()}")
+        return str(core_path.resolve())
+    else:
+        print(f"✗ 'core' 目录不存在")
+        return None
+
+# 使用示例
+abs_path = check_core_directory()
+```
+
+### 增强版本（含错误处理与详细信息）
+```python
+import os
+from pathlib import Path
+from typing import Optional, Dict
+
+def verify_core_directory(verbose: bool = True) -> Optional[Dict]:
+    """
+    验证 'core' 目录并返回详细信息
+    
+    Returns:
+        dict: 包含状态、路径、权限等信息，若不存在则返回 None
+    """
+    try:
+        current_dir = Path.cwd()
+        core_path = current_dir / 'core'
+        
+        result = {
+            'exists': core_path.exists(),
+            'is_directory': core_path.is_dir() if core_path.exists() else False,
+            'absolute_path': str(core_path.resolve()) if core_path.exists() else None,
+            'current_working_directory': str(current_dir.resolve()),
+            'permissions': None,
+            'error': None
+        }
+        
+        if result['exists'] and result['is_directory']:
+            try:
+                result['permissions'] = oct(core_path.stat().st_mode)[-3:]
+            except Exception as e:
+                result['error'] = f"权限检查失败: {str(e)}"
+            
+            if verbose:
+                print("✓ 验证成功")
+                print(f"  绝对路径: {result['absolute_path']}")
+                print(f"  权限: {result['permissions']}")
+        else:
+            result['error'] = "'core' 目录不存在或不是目录"
+            if verbose:
+                print("✗ 验证失败：'core' 目录不存在")
+        
+        return result if result['exists'] and result['is_directory'] else None
+        
+    except Exception as e:
+        if verbose:
+            print(f"✗ 发生错误: {str(e)}")
+        return None
+
+# 使用示例
+result = verify_core_directory()
+```
+
+---
+
+## 方案二：Shell 脚本实现
+
+### Bash 脚本
+```bash
+#!/bin/bash
+
+check_core_directory() {
+    local current_dir=$(pwd)
+    local core_path="${current_dir}/core"
+    
+    if [ -d "$core_path" ]; then
+        local abs_path=$(cd "$core_path" && pwd)
+        echo "✓ 'core' 目录存在"
+        echo "绝对路径: $abs_path"
+        echo "$abs_path"
+        return 0
+    else
+        echo "✗ 'core' 目录不存在"
+        return 1
+    fi
+}
+
+# 使用示例
+abs_path=$(check_core_directory)
+exit_code=$?
+```
+
+### 一行命令
+```bash
+[ -d "./core" ] && realpath ./core || echo "目录不存在"
+```
+
+---
+
+## 方案三：Node.js 实现
+
+```javascript
+const fs = require('fs');
+const path = require('path');
+
+function checkCoreDirectory() {
+    const currentDir = process.cwd();
+    const corePath = path.join(currentDir, 'core');
+    
+    try {
+        if (fs.existsSync(corePath) && fs.statSync(corePath).isDirectory()) {
+            const absPath = path.resolve(corePath);
+            console.log('✓ \'core\' 目录存在');
+            console.log(`绝对路径: ${absPath}`);
+            return absPath;
+        } else {
+            console.log('✗ \'core\' 目录不存在');
+            return null;
+        }
+    } catch (error) {
+        console.error(`✗ 错误: ${error.message}`);
+        return null;
+    }
+}
+
+// 使用示例
+const absPath = checkCoreDirectory();
+```
+
+---
+
+## 方案对比表
+
+| 方案 | 语言 | 优点 | 适用场景 |
+|------|------|------|----------|
+| Python pathlib | Python 3.4+ | 跨平台、面向对象、易读 | 通用脚本、自动化 |
+| Shell Bash | Shell | 简洁、无需依赖 | Linux/Unix 环境 |
+| Node.js | JavaScript | 适合 Web 项目 | Node 项目、前端工具链 |
+
+---
+
+## 最佳实践建议
+
+1. **使用 `pathlib`**（Python 3.4+）：
+   - 更现代、跨平台兼容
+   - 自动处理路径分隔符
+
+2. **错误处理**：
+   - 始终检查目录是否存在且为目录类型
+   - 捕获权限异常等潜在问题
+
+3. **路径规范化**：
+   - 使用 `resolve()` 或 `realpath` 获取绝对路径
+   - 避免相对路径带来的歧义
+
+4. **权限验证**（可选）：
+   - 检查读写执行权限，确保后续操作可行
+
+5. **日志记录**：
+   - 在生产环境中记录验证结果，便于调试和审计
+
+---
+
+## 快速测试
+
+```bash
+# 创建测试环境
+mkdir -p core
+python3 -c "from pathlib import Path; print(Path.cwd() / 'core' if (Path.cwd() / 'core').is_dir() else '不存在')"
+
+# 清理
+rm -rf core
+```
+
+---
+
+如需针对特定操作系统、权限模型或集成到 CI/CD 流程中的定制方案，请提供更多信息，我可进一步协助优化。

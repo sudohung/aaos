@@ -1,0 +1,341 @@
+# 步骤 1
+
+**任务**: 使用文件系统 API 读取 README.md 文件内容
+
+**状态**: completed
+
+**结果**:
+
+# 使用文件系统 API 读取 README.md 文件内容
+
+以下是多种使用文件系统 API 读取 `README.md` 文件内容的方法，涵盖 Node.js 和浏览器环境，包含同步、异步、Promise、错误处理及最佳实践。
+
+---
+
+## 1. Node.js - 同步读取（fs.readFileSync）
+
+```javascript
+const fs = require('fs');
+const path = require('path');
+
+try {
+  const filePath = path.join(__dirname, 'README.md');
+  const content = fs.readFileSync(filePath, 'utf-8');
+  console.log(content);
+} catch (error) {
+  console.error('读取文件失败:', error.message);
+}
+```
+
+---
+
+## 2. Node.js - 异步回调（fs.readFile）
+
+```javascript
+const fs = require('fs');
+const path = require('path');
+
+const filePath = path.join(__dirname, 'README.md');
+
+fs.readFile(filePath, 'utf-8', (error, data) => {
+  if (error) {
+    console.error('读取文件失败:', error.message);
+    return;
+  }
+  console.log(data);
+});
+```
+
+---
+
+## 3. Node.js - Promise 风格（fs/promises）
+
+```javascript
+const fs = require('fs/promises');
+const path = require('path');
+
+async function readReadme() {
+  try {
+    const filePath = path.join(__dirname, 'README.md');
+    const content = await fs.readFile(filePath, 'utf-8');
+    console.log(content);
+    return content;
+  } catch (error) {
+    console.error('读取文件失败:', error.message);
+    throw error;
+  }
+}
+
+readReadme();
+```
+
+---
+
+## 4. Node.js - 封装为可复用函数（带文件存在检查）
+
+```javascript
+const fs = require('fs/promises');
+const path = require('path');
+
+class FileReader {
+  static async readMarkdown(filename = 'README.md', encoding = 'utf-8') {
+    const filePath = path.resolve(process.cwd(), filename);
+
+    try {
+      await fs.access(filePath, fs.constants.F_OK);
+    } catch {
+      throw new Error(`文件不存在: ${filePath}`);
+    }
+
+    try {
+      const content = await fs.readFile(filePath, encoding);
+      return {
+        success: true,
+        content,
+        path: filePath,
+        size: Buffer.byteLength(content, encoding)
+      };
+    } catch (error) {
+      throw new Error(`读取文件失败: ${error.message}`);
+    }
+  }
+}
+
+// 使用示例
+(async () => {
+  try {
+    const result = await FileReader.readMarkdown();
+    console.log('文件内容:\n', result.content);
+    console.log('文件大小:', result.size, '字节');
+  } catch (error) {
+    console.error('错误:', error.message);
+  }
+})();
+```
+
+---
+
+## 5. Node.js - 使用流读取大文件
+
+```javascript
+const fs = require('fs');
+const path = require('path');
+
+function readLargeFile(filePath) {
+  return new Promise((resolve, reject) => {
+    let content = '';
+    const stream = fs.createReadStream(filePath, { encoding: 'utf-8' });
+
+    stream.on('data', chunk => {
+      content += chunk;
+    });
+
+    stream.on('end', () => {
+      resolve(content);
+    });
+
+    stream.on('error', error => {
+      reject(error);
+    });
+  });
+}
+
+// 使用示例
+(async () => {
+  try {
+    const filePath = path.join(__dirname, 'README.md');
+    const content = await readLargeFile(filePath);
+    console.log(content);
+  } catch (error) {
+    console.error('读取失败:', error.message);
+  }
+})();
+```
+
+---
+
+## 6. TypeScript 版本（带类型定义）
+
+```typescript
+import { promises as fs } from 'fs';
+import { join } from 'path';
+
+interface ReadFileResult {
+  success: boolean;
+  content?: string;
+  error?: string;
+  path?: string;
+}
+
+export async function readReadme(
+  filename: string = 'README.md',
+  encoding: BufferEncoding = 'utf-8'
+): Promise<ReadFileResult> {
+  const filePath = join(process.cwd(), filename);
+
+  try {
+    const content = await fs.readFile(filePath, encoding);
+    return {
+      success: true,
+      content,
+      path: filePath
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: (error as Error).message,
+      path: filePath
+    };
+  }
+}
+
+// 使用示例
+(async () => {
+  const result = await readReadme();
+  if (result.success) {
+    console.log(result.content);
+  } else {
+    console.error(result.error);
+  }
+})();
+```
+
+---
+
+## 7. 浏览器端 - 使用 File API 读取本地文件
+
+```html
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>读取 README.md</title>
+</head>
+<body>
+  <input type="file" id="fileInput" accept=".md,.txt" />
+  <pre id="output"></pre>
+
+  <script>
+    document.getElementById('fileInput').addEventListener('change', async (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      try {
+        const content = await file.text();
+        document.getElementById('output').textContent = content;
+      } catch (error) {
+        document.getElementById('output').textContent = '读取失败: ' + error.message;
+      }
+    });
+  </script>
+</body>
+</html>
+```
+
+---
+
+## 8. 最佳实践建议
+
+```javascript
+const fs = require('fs/promises');
+const path = require('path');
+
+class SafeFileReader {
+  static async read(filepath, options = {}) {
+    const {
+      encoding = 'utf-8',
+      max_size = 10 * 1024 * 1024, // 默认最大 10MB
+      throw_on_error = true
+    } = options;
+
+    const absolutePath = path.resolve(filepath);
+
+    try {
+      const stats = await fs.stat(absolutePath);
+
+      if (!stats.isFile()) {
+        throw new Error('不是文件');
+      }
+
+      if (stats.size > max_size) {
+        throw new Error(`文件过大: ${stats.size} 字节`);
+      }
+
+      const content = await fs.readFile(absolutePath, encoding);
+      return {
+        success: true,
+        content,
+        metadata: {
+          path: absolutePath,
+          size: stats.size,
+          modified: stats.mtime
+        }
+      };
+    } catch (error) {
+      if (throw_on_error) throw error;
+      return {
+        success: false,
+        error: error.message,
+        metadata: null
+      };
+    }
+  }
+}
+
+// 使用示例
+(async () => {
+  try {
+    const result = await SafeFileReader.read('./README.md');
+    if (result.success) {
+      console.log('内容长度:', result.content.length);
+      console.log('文件大小:', result.metadata.size);
+    }
+  } catch (error) {
+    console.error('读取失败:', error.message);
+  }
+})();
+```
+
+---
+
+## 9. package.json 脚本示例
+
+```json
+{
+  "scripts": {
+    "read:readme": "node scripts/read-readme.js"
+  }
+}
+```
+
+```javascript
+// scripts/read-readme.js
+const { readReadme } = require('../src/file-reader');
+
+(async () => {
+  const result = await readReadme();
+  if (result.success) {
+    console.log(result.content);
+  } else {
+    console.error(result.error);
+    process.exit(1);
+  }
+})();
+```
+
+---
+
+## 方法选择建议
+
+| 使用场景         | 推荐方法                     |
+|------------------|------------------------------|
+| 简单脚本         | `fs.readFileSync`            |
+| 生产环境         | `fs/promises` + async/await  |
+| 大文件读取       | 流式读取 `createReadStream`  |
+| 类型安全         | TypeScript + 接口定义        |
+| 浏览器环境       | File API + `file.text()`     |
+| 高可靠性需求     | 封装类 + 错误处理 + 校验     |
+
+---
+
+选择适合你项目需求的方式，确保加入适当的错误处理、权限检查和文件大小限制，以提升健壮性和安全性。

@@ -1,0 +1,22 @@
+{
+  "task_id": "task_3466e30d0901",
+  "description": "\n请执行一次完整的系统诊断：\n\n1. **系统资源分析**\n   - 执行 uptime、free -h、df -h 命令\n   - 分析 CPU、内存、磁盘使用趋势\n\n2. **代码质量分析**\n   - 扫描 core 目录所有.py 文件\n   - 统计代码行数、函数数、类数\n   - 识别代码复杂度最高的文件\n\n3. **测试健康度分析**\n   - 读取 /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/automated-test.jsonl\n   - 计算测试通过率趋势\n   - 识别失败模式和频率\n\n4. **Git 历史分析**\n   - 分析最近 30 次提交\n   - 识别开发热点模块\n   - 评估开发活跃度\n\n5. **生成综合报告**\n   - 保存报告到 /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/mega-diagnosis-20260303-0535.md\n   - 包含所有分析结果和改进建议\n   - 报告不少于 500 字\n\n请逐步执行以上任务。\n",
+  "status": "failed",
+  "created_at": 1772487303.628538,
+  "completed_at": null,
+  "result": null,
+  "error": "步骤 1 失败：未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "\n请执行一次完整的系统诊断：\n\n1. **系统资源分析**\n   - 执行 uptime、free -h、df -h 命令\n   - 分析 CPU、内存、磁盘使用趋势\n\n2. **代码质量分析**\n   - 扫描 core 目录所有.py 文件\n   - 统计代码行数、函数数、类数\n   - 识别代码复杂度最高的文件\n\n3. **测试健康度分析**\n   - 读取 /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/automated-test.jsonl\n   - 计算测试通过率趋势\n   - 识别失败模式和频率\n\n4. **Git 历史分析**\n   - 分析最近 30 次提交\n   - 识别开发热点模块\n   - 评估开发活跃度\n\n5. **生成综合报告**\n   - 保存报告到 /home/hung/.openclaw/workspace/multi-agent-system/memory/test-logs/mega-diagnosis-20260303-0535.md\n   - 包含所有分析结果和改进建议\n   - 报告不少于 500 字\n\n请逐步执行以上任务。\n",
+      "output_name": "result.md",
+      "status": "failed",
+      "result": null,
+      "error": "未知错误持续发生，需要检查任务配置\n原始错误：API 错误 429",
+      "started_at": 1772487477.812974,
+      "completed_at": 1772487484.272211
+    }
+  ]
+}

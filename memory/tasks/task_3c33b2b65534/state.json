@@ -1,0 +1,66 @@
+{
+  "task_id": "task_3c33b2b65534",
+  "description": "读取 README.md 并总结",
+  "status": "running",
+  "created_at": 1772481305.531814,
+  "completed_at": null,
+  "result": null,
+  "error": null,
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "在项目根目录中定位 README.md 文件的路径",
+      "output_name": "文件路径字符串（例如：./README.md）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 2,
+      "expert_type": "coder",
+      "description": "使用文本读取工具（如 Python 的 open 函数）读取文件内容",
+      "output_name": "原始文本内容字符串",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 3,
+      "expert_type": "researcher",
+      "description": "提取项目描述、安装指南、使用示例等关键章节",
+      "output_name": "结构化关键点列表（JSON 格式）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 4,
+      "expert_type": "writer",
+      "description": "根据关键点撰写简洁的总结段落（300 字内）",
+      "output_name": "总结文档（Markdown 格式）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 5,
+      "expert_type": "reviewer",
+      "description": "验证总结是否覆盖所有关键信息且无事实错误",
+      "output_name": "审核反馈或修订后的总结文档",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    }
+  ]
+}

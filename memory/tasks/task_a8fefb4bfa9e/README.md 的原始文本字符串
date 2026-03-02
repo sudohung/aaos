@@ -1,0 +1,211 @@
+# 步骤 1
+
+**任务**: 使用文件读取工具加载当前目录下的 README.md 文件内容
+
+**状态**: completed
+
+**结果**:
+
+以下是使用多种主流编程语言读取当前目录下 `README.md` 文件内容的高质量示例，均包含错误处理与最佳实践建议，适用于不同开发场景。
+
+---
+
+## ✅ Python 实现
+
+### 方法一：基础读取（推荐）
+
+```python
+def read_readme():
+    try:
+        with open('README.md', 'r', encoding='utf-8') as file:
+            content = file.read()
+        return content
+    except FileNotFoundError:
+        print("错误：README.md 文件不存在")
+    except PermissionError:
+        print("错误：没有读取文件的权限")
+    except Exception as e:
+        print(f"错误：{e}")
+    return None
+
+# 使用示例
+content = read_readme()
+if content:
+    print(content)
+```
+
+### 方法二：使用 pathlib（现代推荐）
+
+```python
+from pathlib import Path
+
+def read_readme_pathlib():
+    readme_path = Path('README.md')
+    if not readme_path.exists():
+        raise FileNotFoundError(f"文件不存在: {readme_path}")
+    return readme_path.read_text(encoding='utf-8')
+
+# 使用示例
+try:
+    content = read_readme_pathlib()
+    print(content)
+except Exception as e:
+    print(f"读取失败: {e}")
+```
+
+---
+
+## ✅ Node.js 实现
+
+### 方法一：同步读取
+
+```javascript
+const fs = require('fs');
+const path = require('path');
+
+function readReadmeSync() {
+    const filePath = path.join(__dirname, 'README.md');
+    try {
+        const content = fs.readFileSync(filePath, 'utf-8');
+        return content;
+    } catch (err) {
+        console.error('读取文件失败:', err.message);
+        return null;
+    }
+}
+
+const content = readReadmeSync();
+if (content) console.log(content);
+```
+
+### 方法二：异步读取（推荐）
+
+```javascript
+const fs = require('fs').promises;
+const path = require('path');
+
+async function readReadmeAsync() {
+    const filePath = path.join(__dirname, 'README.md');
+    try {
+        const content = await fs.readFile(filePath, 'utf-8');
+        return content;
+    } catch (err) {
+        console.error('读取文件失败:', err.message);
+        return null;
+    }
+}
+
+// 使用示例
+readReadmeAsync().then(content => {
+    if (content) console.log(content);
+});
+```
+
+---
+
+## ✅ Java 实现
+
+```java
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+
+public class ReadReadme {
+    public static String readReadme() {
+        try {
+            return Files.readString(Paths.get("README.md"));
+        } catch (IOException e) {
+            System.err.println("读取文件失败: " + e.getMessage());
+            return null;
+        }
+    }
+
+    public static void main(String[] args) {
+        String content = readReadme();
+        if (content != null) {
+            System.out.println(content);
+        }
+    }
+}
+```
+
+---
+
+## ✅ Go 实现
+
+```go
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func readReadme() (string, error) {
+    data, err := os.ReadFile("README.md")
+    if err != nil {
+        return "", err
+    }
+    return string(data), nil
+}
+
+func main() {
+    content, err := readReadme()
+    if err != nil {
+        fmt.Println("读取失败:", err)
+        return
+    }
+    fmt.Println(content)
+}
+```
+
+---
+
+## ✅ Shell 脚本实现
+
+```bash
+#!/bin/bash
+
+if [ -f "README.md" ]; then
+    cat README.md
+else
+    echo "错误：README.md 文件不存在" >&2
+    exit 1
+fi
+```
+
+---
+
+## 🔒 最佳实践建议
+
+| 项目           | 建议                                                         |
+|----------------|--------------------------------------------------------------|
+| 编码格式       | 始终使用 `UTF-8` 编码读取文本文件                           |
+| 错误处理       | 捕获并处理 `FileNotFound`、`PermissionError` 等常见异常     |
+| 资源管理       | 使用 `with`（Python）或 `try-with-resources`（Java）自动关闭 |
+| 路径处理       | 使用 `pathlib`、`path.join` 等跨平台路径工具                |
+| 大文件处理     | 使用流式读取避免内存溢出（如 Node.js 中的 `createReadStream`） |
+
+---
+
+## 🧪 快速测试脚本（Python）
+
+```python
+import os
+
+def test_readme():
+    if os.path.exists('README.md'):
+        print("✓ README.md 存在")
+        with open('README.md', 'r', encoding='utf-8') as f:
+            lines = f.readlines()
+            print(f"✓ 文件共 {len(lines)} 行")
+            print(f"✓ 文件大小: {os.path.getsize('README.md')} 字节")
+    else:
+        print("✗ README.md 不存在")
+
+test_readme()
+```
+
+---
+
+选择最适合你项目语言和运行环境的实现方式。如需进一步支持（如异步流式读取、跨平台路径处理等），欢迎继续提问。

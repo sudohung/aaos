@@ -1,0 +1,44 @@
+{
+  "task_id": "task_176862da429f",
+  "description": "列出 core 目录所有.py 文件",
+  "status": "running",
+  "created_at": 1772469603.938227,
+  "completed_at": null,
+  "result": null,
+  "error": null,
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "researcher",
+      "description": "使用 list_files 工具列出 core 目录中的所有文件",
+      "output_name": "core 目录的完整文件列表",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 2,
+      "expert_type": "coder",
+      "description": "从文件列表中筛选出所有以 .py 结尾的文件",
+      "output_name": "core 目录下所有 .py 文件的名称列表",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 3,
+      "expert_type": "writer",
+      "description": "整理并输出最终的 .py 文件列表结果",
+      "output_name": "格式化的 .py 文件列表输出",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    }
+  ]
+}

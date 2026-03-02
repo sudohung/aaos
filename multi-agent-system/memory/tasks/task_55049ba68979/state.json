@@ -1,0 +1,77 @@
+{
+  "task_id": "task_55049ba68979",
+  "description": "检查网络配置，执行 ifconfig 和 netstat 命令，生成网络健康报告",
+  "status": "running",
+  "created_at": 1772469537.852684,
+  "completed_at": null,
+  "result": null,
+  "error": null,
+  "steps": [
+    {
+      "step_index": 1,
+      "expert_type": "coder",
+      "description": "执行 ifconfig 命令获取网络接口配置信息",
+      "output_name": "网络接口配置原始数据（IP 地址、子网掩码、MAC 地址等）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 2,
+      "expert_type": "coder",
+      "description": "执行 netstat 命令获取网络连接状态信息",
+      "output_name": "网络连接状态原始数据（活动连接、监听端口、路由表等）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 3,
+      "expert_type": "researcher",
+      "description": "分析 ifconfig 和 netstat 输出数据，识别网络配置问题和潜在风险",
+      "output_name": "网络健康分析结果（正常/异常项列表、问题描述、建议措施）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 4,
+      "expert_type": "writer",
+      "description": "编写网络健康报告，整合配置信息和分析结果",
+      "output_name": "完整的网络健康报告文档（包含概述、配置详情、问题分析、建议）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 5,
+      "expert_type": "coder",
+      "description": "将网络健康报告保存为文件",
+      "output_name": "报告文件（network_health_report.txt）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    },
+    {
+      "step_index": 6,
+      "expert_type": "reviewer",
+      "description": "验证报告文件内容完整性和准确性",
+      "output_name": "报告验证结果（确认/需要修改）",
+      "status": "pending",
+      "result": null,
+      "error": null,
+      "started_at": null,
+      "completed_at": null
+    }
+  ]
+}

@@ -1,0 +1,258 @@
+# 步骤 1
+
+**任务**: 执行系统命令 uptime、free -h、df -h 并捕获标准输出
+
+**状态**: completed
+
+**结果**:
+
+以下是使用 Python 安全、健壮地执行系统命令 `uptime`、`free -h` 和 `df -h` 并捕获标准输出的完整方案，包含基础实现、增强版（带错误处理与超时）、以及面向对象封装版本，适用于不同复杂度的使用场景。
+
+---
+
+## ✅ 方案一：基础实现（推荐入门）
+
+```python
+import subprocess
+
+def execute_command(command):
+    """执行系统命令并返回标准输出"""
+    try:
+        result = subprocess.run(
+            command,
+            shell=True,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True
+        )
+        return result.stdout
+    except subprocess.CalledProcessError as e:
+        return f"命令执行失败: {e}"
+    except subprocess.TimeoutExpired:
+        return "命令执行超时"
+    except Exception as e:
+        return f"发生错误: {e}"
+
+if __name__ == "__main__":
+    commands = {
+        "uptime": "uptime",
+        "free -h": "free -h",
+        "df -h": "df -h"
+    }
+
+    for name, cmd in commands.items():
+        print(f"=== {name} ===")
+        print(execute_command(cmd))
+        print()
+```
+
+---
+
+## 🔒 方案二：增强版（推荐生产使用）
+
+```python
+import subprocess
+import logging
+from typing import Dict, Optional
+from dataclasses import dataclass
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
+
+@dataclass
+class CommandResult:
+    command: str
+    stdout: str
+    stderr: str
+    returncode: int
+    success: bool
+    error: Optional[str] = None
+
+class SystemCommandExecutor:
+    ALLOWED_COMMANDS = {'uptime', 'free', 'df', 'top', 'ps', 'who', 'w'}
+
+    def __init__(self, timeout: int = 10):
+        self.timeout = timeout
+
+    def _validate_command(self, command: str) -> bool:
+        base_cmd = command.split()[0]
+        return base_cmd in self.ALLOWED_COMMANDS
+
+    def execute(self, command: str) -> CommandResult:
+        if not self._validate_command(command):
+            logger.warning(f"命令未在白名单中: {command}")
+            return CommandResult(
+                command=command,
+                stdout="",
+                stderr="命令不在允许列表中",
+                returncode=-1,
+                success=False,
+                error="命令未授权"
+            )
+        try:
+            result = subprocess.run(
+                command,
+                shell=True,
+                capture_output=True,
+                text=True,
+                timeout=self.timeout,
+                check=False
+            )
+            success = result.returncode == 0
+            return CommandResult(
+                command=command,
+                stdout=result.stdout,
+                stderr=result.stderr,
+                returncode=result.returncode,
+                success=success
+            )
+        except subprocess.TimeoutExpired:
+            logger.error(f"命令超时: {command}")
+            return CommandResult(
+                command=command,
+                stdout="",
+                stderr="命令执行超时",
+                returncode=-1,
+                success=False,
+                error="timeout"
+            )
+        except Exception as e:
+            logger.exception(f"执行命令时发生异常: {command}")
+            return CommandResult(
+                command=command,
+                stdout="",
+                stderr=str(e),
+                returncode=-1,
+                success=False,
+                error=str(e)
+            )
+
+    def execute_multiple(self, commands: Dict[str, str]) -> Dict[str, CommandResult]:
+        results = {}
+        for name, cmd in commands.items():
+            logger.info(f"执行命令: {name}")
+            results[name] = self.execute(cmd)
+        return results
+
+if __name__ == "__main__":
+    executor = SystemCommandExecutor(timeout=10)
+    commands = {
+        "uptime": "uptime",
+        "free -h": "free -h",
+        "df -h": "df -h"
+    }
+
+    results = executor.execute_multiple(commands)
+
+    for name, res in results.items():
+        print(f"\n{'='*60}")
+        print(f"命令: {name}")
+        print(f"状态: {'✓ 成功' if res.success else '✗ 失败'}")
+        if res.stdout:
+            print(f"输出:\n{res.stdout}")
+        if res.stderr:
+            print(f"错误:\n{res.stderr}")
+        print(f"{'='*60}")
+```
+
+---
+
+## 🧱 方案三：面向对象封装（适合大型项目）
+
+```python
+import subprocess
+import json
+from datetime import datetime
+from typing import List, Dict
+
+class SystemMonitor:
+    def __init__(self):
+        self.commands = {
+            "uptime": "uptime",
+            "memory": "free -h",
+            "disk": "df -h"
+        }
+        self.results = {}
+
+    def execute_all(self) -> Dict:
+        self.results = {
+            "timestamp": datetime.now().isoformat(),
+            "commands": {}
+        }
+        for name, cmd in self.commands.items():
+            self.results["commands"][name] = self._execute(cmd)
+        return self.results
+
+    def _execute(self, command: str) -> Dict:
+        try:
+            result = subprocess.run(
+                command,
+                shell=True,
+                capture_output=True,
+                text=True,
+                timeout=10
+            )
+            return {
+                "command": command,
+                "success": result.returncode == 0,
+                "returncode": result.returncode,
+                "stdout": result.stdout,
+                "stderr": result.stderr,
+                "executed_at": datetime.now().isoformat()
+            }
+        except Exception as e:
+            return {
+                "command": command,
+                "success": False,
+                "error": str(e),
+                "executed_at": datetime.now().isoformat()
+            }
+
+    def save_to_file(self, filename: str = "system_status.json"):
+        with open(filename, 'w', encoding='utf-8') as f:
+            json.dump(self.results, f, indent=2, ensure_ascii=False)
+        print(f"结果已保存至 {filename}")
+
+    def print_summary(self):
+        print("\n系统状态摘要")
+        print("=" * 60)
+        for name, data in self.results.get("commands", {}).items():
+            status = "✓" if data.get("success") else "✗"
+            print(f"{status} {name.upper()}")
+            if data.get("stdout"):
+                print(data["stdout"])
+        print("=" * 60)
+
+if __name__ == "__main__":
+    monitor = SystemMonitor()
+    monitor.execute_all()
+    monitor.print_summary()
+    monitor.save_to_file()
+```
+
+---
+
+## ⚠️ 安全建议
+
+1. **避免直接使用用户输入构造命令**，防止命令注入。
+2. **使用命令白名单**，限制可执行命令范围。
+3. **设置超时时间**，防止命令挂起。
+4. **记录日志**，便于排查问题。
+5. **最小权限原则**，避免以 root 身份运行不必要的命令。
+
+---
+
+## 📦 依赖说明
+
+- 所有方案均使用 Python 标准库，无需额外安装。
+- 适用于 Python 3.5+，推荐 Python 3.7+。
+
+---
+
+根据你的使用场景选择合适方案：
+- 快速测试：方案一
+- 生产环境：方案二
+- 可扩展系统监控：方案三
+
+如需进一步扩展（如解析输出、发送告警、集成监控平台），可在此基础上继续开发。

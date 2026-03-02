@@ -1,0 +1,202 @@
+# 步骤 1
+
+**任务**: 使用文件系统操作读取 README.md 文件内容
+
+**状态**: completed
+
+**结果**:
+
+以下是使用文件系统操作读取 README.md 文件内容的高质量代码示例，涵盖 Python 和 Node.js 两种常用语言。每个示例都包含错误处理、资源管理、编码处理及最佳实践，并附有简要说明。
+
+---
+
+## ✅ Python 实现
+
+### 方法一：使用 `with` 语句（推荐）
+
+```python
+def read_readme(filepath='README.md', encoding='utf-8'):
+    """
+    读取 README.md 文件内容
+
+    参数:
+        filepath (str): 文件路径，默认为 README.md
+        encoding (str): 文件编码，默认为 utf-8
+
+    返回:
+        str: 文件内容，如果出错则返回 None
+    """
+    try:
+        with open(filepath, 'r', encoding=encoding) as f:
+            content = f.read()
+        return content
+    except FileNotFoundError:
+        print(f"错误：文件 '{filepath}' 不存在")
+    except PermissionError:
+        print(f"错误：没有权限读取文件 '{filepath}'")
+    except UnicodeDecodeError:
+        print(f"错误：无法使用编码 '{encoding}' 解码文件")
+    except Exception as e:
+        print(f"错误：{type(e).__name__} - {e}")
+    return None
+
+# 使用示例
+if __name__ == '__main__':
+    content = read_readme()
+    if content:
+        print(content[:200])  # 打印前200个字符
+```
+
+### 方法二：使用 `pathlib`（现代 Python 风格）
+
+```python
+from pathlib import Path
+
+def read_readme_pathlib(filepath='README.md'):
+    """
+    使用 pathlib 读取 README.md 文件内容
+    """
+    path = Path(filepath)
+    try:
+        if not path.exists():
+            raise FileNotFoundError(f"文件 '{filepath}' 不存在")
+        if not path.is_file():
+            raise IsADirectoryError(f"'{filepath}' 不是文件")
+        content = path.read_text(encoding='utf-8')
+        return content
+    except Exception as e:
+        print(f"错误：{type(e).__name__} - {e}")
+        return None
+```
+
+### 方法三：异步读取（适用于异步环境）
+
+```python
+import asyncio
+
+async def read_readme_async(filepath='README.md'):
+    """
+    异步读取 README.md 文件内容
+    """
+    try:
+        loop = asyncio.get_event_loop()
+        content = await loop.run_in_executor(
+            None, 
+            lambda: open(filepath, 'r', encoding='utf-8').read()
+        )
+        return content
+    except Exception as e:
+        print(f"错误：{type(e).__name__} - {e}")
+        return None
+
+# 使用示例
+# content = asyncio.run(read_readme_async())
+```
+
+---
+
+## ✅ Node.js 实现
+
+### 方法一：同步读取（简单场景）
+
+```javascript
+const fs = require('fs');
+const path = require('path');
+
+function readReadmeSync(filepath = 'README.md') {
+    const fullPath = path.resolve(filepath);
+    try {
+        if (!fs.existsSync(fullPath)) {
+            throw new Error(`文件 '${filepath}' 不存在`);
+        }
+        const content = fs.readFileSync(fullPath, 'utf-8');
+        return content;
+    } catch (error) {
+        console.error(`错误：${error.message}`);
+        return null;
+    }
+}
+
+// 使用示例
+const content = readReadmeSync();
+if (content) {
+    console.log(content.substring(0, 200));
+}
+```
+
+### 方法二：异步读取（推荐）
+
+```javascript
+const fs = require('fs').promises;
+const path = require('path');
+
+async function readReadmeAsync(filepath = 'README.md') {
+    const fullPath = path.resolve(filepath);
+    try {
+        const content = await fs.readFile(fullPath, 'utf-8');
+        return content;
+    } catch (error) {
+        console.error(`错误：${error.message}`);
+        return null;
+    }
+}
+
+// 使用示例
+(async () => {
+    const content = await readReadmeAsync();
+    if (content) {
+        console.log(content.substring(0, 200));
+    }
+})();
+```
+
+### 方法三：使用流读取（适合大文件）
+
+```javascript
+const fs = require('fs');
+const path = require('path');
+
+function readReadmeStream(filepath = 'README.md') {
+    const fullPath = path.resolve(filepath);
+    return new Promise((resolve, reject) => {
+        let content = '';
+        const stream = fs.createReadStream(fullPath, 'utf-8');
+
+        stream.on('data', chunk => {
+            content += chunk;
+        });
+
+        stream.on('end', () => {
+            resolve(content);
+        });
+
+        stream.on('error', error => {
+            console.error(`错误：${error.message}`);
+            reject(error);
+        });
+    });
+}
+
+// 使用示例
+readReadmeStream()
+    .then(content => console.log(content.substring(0, 200)))
+    .catch(err => console.error('读取失败:', err));
+```
+
+---
+
+## 📌 最佳实践建议
+
+| 项目             | 建议                                                         |
+|------------------|--------------------------------------------------------------|
+| 编码             | 始终指定编码（如 `utf-8`）避免乱码                          |
+| 资源管理         | 使用 `with`（Python）或 `async/await`（Node.js）自动释放资源 |
+| 错误处理         | 捕获具体异常类型，提供清晰错误信息                          |
+| 路径处理         | 使用 `pathlib` 或 `path` 模块处理跨平台路径                 |
+| 大文件处理       | 使用流式读取避免内存溢出                                    |
+| 异步场景         | 使用异步方法提升性能                                        |
+| 文件存在性检查   | 读取前检查文件是否存在，避免异常                            |
+
+---
+
+以上示例可根据你的项目需求选择合适的方法。如果你使用其他语言（如 Java、Go、C# 等），我也可以提供相应实现。
