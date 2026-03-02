@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import Optional, Dict, List, Any
 from dataclasses import dataclass, field, asdict
 
-from .agent import Agent, AgentConfig, AgentContext, ExecutionResult, DirectLLMRuntime
+from .agent import AutoGenAgent as Agent, AgentConfig, AgentContext, ExecutionResult
 
 
 @dataclass

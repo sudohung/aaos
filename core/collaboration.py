@@ -13,7 +13,7 @@ from typing import Optional, Dict, List, Any
 from dataclasses import dataclass, field, asdict
 from enum import Enum
 
-from .agent import Agent, AgentContext, ExecutionResult
+from .agent import AutoGenAgent as Agent, AgentContext, ExecutionResult
 from .dynamic_factory import DynamicAgentFactory
 
 

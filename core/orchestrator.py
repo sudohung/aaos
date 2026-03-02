@@ -14,7 +14,7 @@ from dataclasses import dataclass, field, asdict
 from enum import Enum
 import uuid
 
-from .agent import Agent, AgentConfig, AgentContext, ExecutionResult, create_agent
+from .agent import AutoGenAgent as Agent, AgentConfig, AgentContext, ExecutionResult, create_agent
 from .dynamic_factory import DynamicAgentFactory
 from .collaboration import A2ACollaborationHub, AutonomousAgent
 from .memory import MemoryManager

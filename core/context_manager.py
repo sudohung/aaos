@@ -20,7 +20,7 @@ from typing import Optional, Dict, List, Any, Set
 from dataclasses import dataclass, field, asdict
 import uuid
 
-from .agent import AgentContext, DirectLLMRuntime, AgentConfig
+from .agent import AgentContext, AgentConfig
 
 
 # ========== 数据类 ==========
